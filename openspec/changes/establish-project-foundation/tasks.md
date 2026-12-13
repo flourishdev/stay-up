@@ -15,6 +15,6 @@
 ## 3. Contributor workflow and CI
 
 - [x] 3.1 Add contributor guidance for OpenSpec, QA, fresh review, and owner approval; verify it describes the installed workflow without assuming a global OpenSpec command.
-- [ ] 3.2 Add a security policy after the owner approves a monitored private reporting channel; verify the guidance directs sensitive reports away from public issues.
+- [x] 3.2 Add a security policy after the owner approves a monitored private reporting channel; verify the guidance directs sensitive reports away from public issues.
 - [ ] 3.3 Configure GitHub Actions for pull requests and main pushes using the approved runtime, lockfile install, and all required checks; verify trigger and permission settings and capture a real workflow result when authorized.
 - [ ] 3.4 Obtain fresh implementation review and focused dependency and CI-permission review; record findings, resolve blockers, and rerun affected checks before requesting owner acceptance.

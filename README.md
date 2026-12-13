@@ -47,3 +47,5 @@ In Windows PowerShell, use `npx.cmd` and `npm.cmd` if script wrappers are blocke
 
 See the [contributor guide](./CONTRIBUTING.md) for the OpenSpec workflow and
 review requirements.
+
+Report vulnerabilities privately using the [security policy](./SECURITY.md).
