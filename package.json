@@ -1,0 +1,26 @@
+{
+  "name": "stay-up",
+  "private": true,
+  "engines": {
+    "node": "26.15.0",
+    "npm": "11.21.3"
+  },
+  "packageManager": "npm@11.21.3",
+  "scripts": {
+    "format:check": "prettier --check --end-of-line auto apps tests playwright.config.ts eslint.config.mjs vitest.config.mts package.json README.md",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspace @stay-up/game",
+    "test:unit": "vitest run --passWithNoTests",
+    "test:browser": "playwright test"
+  },
+  "workspaces": [
+    "apps/game"
+  ],
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.2",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}
