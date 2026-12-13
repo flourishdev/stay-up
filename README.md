@@ -43,6 +43,10 @@ installing dependencies, then run `npm run test:browser`. Playwright
 starts its own dev server and builds and serves a production preview.
 In Windows PowerShell, use `npx.cmd` and `npm.cmd` if script wrappers are blocked.
 
+CI serves the output from its earlier Build step instead of rebuilding it.
+To reproduce the dependency gate locally, run
+`npm audit --audit-level=high --include=dev`.
+
 ## Contributing
 
 See the [contributor guide](./CONTRIBUTING.md) for the OpenSpec workflow and
