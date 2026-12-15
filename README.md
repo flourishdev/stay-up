@@ -11,30 +11,33 @@ PowerShell if it blocks the npm script wrapper).
 Install the workspace dependencies from the root with `npm ci`
 (`npm.cmd ci` in Windows PowerShell if needed).
 
-## Run the M0 startup scene
-
-M0 verifies that the Phaser client starts locally in development and from a
-production build. It does not include gameplay or a backend.
+## Run the bedroom playground
 
 - Start development: `npm run dev --workspace @stay-up/game`.
 - Build for production: `npm run build --workspace @stay-up/game`.
 - Serve the build locally: `npm run preview --workspace @stay-up/game`.
 
-Open the URL printed in the terminal. The page displays **Ready** when
-the Phaser scene starts.
+Open the URL printed in the terminal. Use **WASD** or **arrow keys** to move,
+and press **Space** to preview wand and dust. The room is single-player;
+the preview does not tag or put anyone to sleep.
+
+The moonlit room backdrop and solid furniture artwork are AI-generated.
+The rug, default character, and effects are drawn in Phaser. To try the optional cel-shaded character,
+append `?sprite=b` to the game URL. This preview uses an AI-generated
+Option B concept sprite with simple walk bobbing, not the final animation set.
 
 ## Local checks
 
 Run these commands from the repository root:
 
-| Command                                   | Checks                                                          |
-| ----------------------------------------- | --------------------------------------------------------------- |
-| `npm run format:check`                    | App, tests, tool configuration, and README formatting           |
-| `npm run lint`                            | JavaScript and TypeScript lint rules                            |
-| `npm run typecheck`                       | Strict TypeScript for the browser app                           |
-| `npm run test:unit`                       | Vitest unit tests (no unit cases yet; startup is covered below) |
-| `npm run build --workspace @stay-up/game` | Typecheck and production build                                  |
-| `npm run test:browser`                    | Chromium startup in development and production                  |
+| Command                                   | Checks                                                      |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `npm run format:check`                    | App, tests, tool configuration, and README formatting       |
+| `npm run lint`                            | JavaScript and TypeScript lint rules                        |
+| `npm run typecheck`                       | Strict TypeScript for the browser app                       |
+| `npm run test:unit`                       | Vitest movement, spawn clearance, and collision tests       |
+| `npm run build --workspace @stay-up/game` | Typecheck and production build                              |
+| `npm run test:browser`                    | Chromium startup and controls in development and production |
 
 ## Browser startup tests
 

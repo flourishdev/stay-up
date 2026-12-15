@@ -1,0 +1,64 @@
+:root {
+  color-scheme: dark;
+  color: #fff0df;
+  background: #1c192a;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: clamp(12px, 4vw, 36px);
+}
+
+main {
+  max-width: clamp(800px, calc(156.86dvh - 220px), 1120px);
+  margin-inline: auto;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+h1 {
+  margin: 0 0 16px;
+  font:
+    bold clamp(2rem, 5vw, 3rem) Georgia,
+    serif;
+}
+
+h1 span {
+  color: #ffcf83;
+}
+
+#game {
+  overflow: hidden;
+  border: 1px solid #625771;
+  border-radius: 18px;
+  box-shadow: 0 16px 42px #100e1c90;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.controls {
+  color: #ead9eb;
+  line-height: 2;
+}
+
+.controls span {
+  margin-inline: 0.6rem;
+}
+
+kbd {
+  padding: 0.2rem 0.45rem;
+  border: 1px solid #76647e;
+  border-radius: 5px;
+  color: #fff0df;
+  background: #332b43;
+}

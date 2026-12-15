@@ -1,21 +1,126 @@
 import Phaser from "phaser";
+import { drawBedroom, drawChild } from "./bedroom-art";
+import { furniture, moveChild, spawnPoints } from "./bedroom";
 
 const gameContainer = document.getElementById("game");
 const gameStatus = document.getElementById("game-status");
+const magicDuration = 0.55;
+const useOptionB = new URLSearchParams(location.search).get("sprite") === "b";
 
 if (!gameContainer || !gameStatus) {
   throw new Error("Missing game container or startup status.");
 }
 
+class BedroomScene extends Phaser.Scene {
+  private position = { ...spawnPoints.a };
+  private child!: Phaser.GameObjects.Graphics;
+  private previewSprite?: Phaser.GameObjects.Image;
+  private magic!: Phaser.GameObjects.Graphics;
+  private keys!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasd!: Record<
+    "up" | "down" | "left" | "right",
+    Phaser.Input.Keyboard.Key
+  >;
+  private facing = 1;
+  private walkTime = 0;
+  private magicTime = 0;
+
+  constructor(private readonly status: HTMLElement) {
+    super("bedroom");
+  }
+
+  preload() {
+    this.load.image("moonlit-bedroom", "./art/moonlit-bedroom.jpg");
+    for (const key of Object.keys(furniture)) {
+      this.load.image(key, `./art/${key}.png`);
+    }
+    if (useOptionB) this.load.image("option-b-idle", "./art/option-b-idle.png");
+  }
+
+  create() {
+    const keyboard = this.input.keyboard;
+    if (!keyboard) throw new Error("Keyboard input is unavailable.");
+    this.keys = keyboard.createCursorKeys();
+    this.keys.space.on("down", () => {
+      if (this.magicTime === 0) this.magicTime = magicDuration;
+    });
+    this.wasd = {
+      up: keyboard.addKey("W"),
+      down: keyboard.addKey("S"),
+      left: keyboard.addKey("A"),
+      right: keyboard.addKey("D"),
+    };
+    drawBedroom(this);
+    this.child = this.add.graphics();
+    if (useOptionB && this.textures.exists("option-b-idle")) {
+      this.previewSprite = this.add
+        .image(0, 0, "option-b-idle")
+        .setOrigin(0.5, 1);
+      this.previewSprite.setScale(84 / this.previewSprite.height);
+      this.child.setVisible(false);
+    }
+    this.magic = this.add.graphics();
+    this.drawPlayer(0);
+    this.status.textContent = "Ready";
+  }
+
+  update(_time: number, delta: number) {
+    const seconds = Math.min(delta / 1000, 0.05);
+    const x =
+      Number(this.keys.right.isDown || this.wasd.right.isDown) -
+      Number(this.keys.left.isDown || this.wasd.left.isDown);
+    const y =
+      Number(this.keys.down.isDown || this.wasd.down.isDown) -
+      Number(this.keys.up.isDown || this.wasd.up.isDown);
+    const next = moveChild(this.position, { x, y }, seconds);
+    const moving = next.x !== this.position.x || next.y !== this.position.y;
+    this.position = next;
+    if (x !== 0) this.facing = x;
+    this.walkTime = moving ? this.walkTime + seconds : 0;
+    this.drawPlayer(moving ? Math.sin(this.walkTime * 18) * 2 : 0);
+
+    this.magicTime = Math.max(0, this.magicTime - seconds);
+    this.magic
+      .clear()
+      .setPosition(next.x, next.y)
+      .setDepth(next.y + 0.25);
+    if (this.magicTime === 0) return;
+
+    const progress = 1 - this.magicTime / magicDuration;
+    this.magic
+      .lineStyle(3, 0xb8805c)
+      .lineBetween(this.facing * 9, -24, this.facing * 22, -37);
+    this.magic.fillStyle(0xffeba7).fillCircle(this.facing * 22, -37, 4);
+    this.magic.fillStyle(0xffefb5, 1 - progress);
+    for (let i = 0; i < 6; i++) {
+      this.magic.fillCircle(
+        this.facing * (25 + progress * (12 + i * 5)),
+        -36 + (i - 2) * 4,
+        2,
+      );
+    }
+  }
+
+  private drawPlayer(stride: number) {
+    if (this.previewSprite) {
+      this.previewSprite
+        .setPosition(this.position.x, this.position.y - Math.abs(stride))
+        .setDepth(this.position.y)
+        .setFlipX(this.facing < 0);
+      return;
+    }
+    this.child
+      .setPosition(this.position.x, this.position.y)
+      .setDepth(this.position.y);
+    drawChild(this.child, stride, this.facing);
+  }
+}
+
 new Phaser.Game({
-  type: Phaser.AUTO,
+  type: Phaser.CANVAS,
   parent: gameContainer,
-  width: 320,
-  height: 180,
-  backgroundColor: "#292640",
-  scene: {
-    create() {
-      gameStatus.textContent = "Ready";
-    },
-  },
+  width: 800,
+  height: 510,
+  backgroundColor: "#262238",
+  scene: new BedroomScene(gameStatus),
 });
