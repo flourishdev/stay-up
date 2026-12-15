@@ -10,7 +10,7 @@
     "format:check": "prettier --check --end-of-line auto apps tests playwright.config.ts eslint.config.mjs vitest.config.mts package.json README.md",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspace @stay-up/game",
-    "test:unit": "vitest run --passWithNoTests",
+    "test:unit": "vitest run",
     "test:browser": "playwright test"
   },
   "workspaces": [

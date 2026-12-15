@@ -4,12 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Stay Up!</title>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <main>
-      <h1>Stay Up!</h1>
-      <p id="game-status" role="status">Starting…</p>
-      <div id="game"></div>
+      <header>
+        <h1>Stay Up<span>!</span></h1>
+        <p id="game-status" role="status">Starting…</p>
+      </header>
+      <div id="game" aria-label="Bedroom playground"></div>
+      <p class="controls">
+        <kbd>WASD</kbd> or <kbd>Arrow keys</kbd> Move <span>·</span>
+        <kbd>Space</kbd> Preview magic
+      </p>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
