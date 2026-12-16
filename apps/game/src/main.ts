@@ -1,11 +1,13 @@
 import Phaser from "phaser";
 import { drawBedroom, drawChild } from "./bedroom-art";
 import { furniture, moveChild, spawnPoints } from "./bedroom";
+import { optionBWalkFrame } from "./option-b-animation";
 
 const gameContainer = document.getElementById("game");
 const gameStatus = document.getElementById("game-status");
 const magicDuration = 0.55;
-const useOptionB = new URLSearchParams(location.search).get("sprite") === "b";
+const useOptionB =
+  new URLSearchParams(location.search).get("sprite") !== "original";
 
 if (!gameContainer || !gameStatus) {
   throw new Error("Missing game container or startup status.");
@@ -34,7 +36,13 @@ class BedroomScene extends Phaser.Scene {
     for (const key of Object.keys(furniture)) {
       this.load.image(key, `./art/${key}.png`);
     }
-    if (useOptionB) this.load.image("option-b-idle", "./art/option-b-idle.png");
+    if (useOptionB) {
+      this.load.image("option-b-idle", "./art/option-b-idle.png");
+      this.load.spritesheet("option-b-walk", "./art/option-b-walk.png", {
+        frameWidth: 543,
+        frameHeight: 724,
+      });
+    }
   }
 
   create() {
@@ -60,7 +68,7 @@ class BedroomScene extends Phaser.Scene {
       this.child.setVisible(false);
     }
     this.magic = this.add.graphics();
-    this.drawPlayer(0);
+    this.drawPlayer(0, false);
     this.status.textContent = "Ready";
   }
 
@@ -77,7 +85,7 @@ class BedroomScene extends Phaser.Scene {
     this.position = next;
     if (x !== 0) this.facing = x;
     this.walkTime = moving ? this.walkTime + seconds : 0;
-    this.drawPlayer(moving ? Math.sin(this.walkTime * 18) * 2 : 0);
+    this.drawPlayer(moving ? Math.sin(this.walkTime * 18) * 2 : 0, moving);
 
     this.magicTime = Math.max(0, this.magicTime - seconds);
     this.magic
@@ -101,10 +109,21 @@ class BedroomScene extends Phaser.Scene {
     }
   }
 
-  private drawPlayer(stride: number) {
+  private drawPlayer(stride: number, moving: boolean) {
     if (this.previewSprite) {
+      const frame = optionBWalkFrame(moving, this.walkTime);
+      if (frame !== null && this.textures.exists("option-b-walk")) {
+        this.previewSprite.setTexture("option-b-walk", frame);
+        // The sheet has transparent padding below the shared foot baseline.
+        this.previewSprite.setOrigin(0.5, 665 / 724).setScale(84 / 635);
+      } else {
+        this.previewSprite.setTexture("option-b-idle");
+        this.previewSprite
+          .setOrigin(0.5, 1)
+          .setScale(84 / this.previewSprite.height);
+      }
       this.previewSprite
-        .setPosition(this.position.x, this.position.y - Math.abs(stride))
+        .setPosition(this.position.x, this.position.y)
         .setDepth(this.position.y)
         .setFlipX(this.facing < 0);
       return;
