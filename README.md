@@ -22,9 +22,10 @@ and press **Space** to preview wand and dust. The room is single-player;
 the preview does not tag or put anyone to sleep.
 
 The moonlit room backdrop and solid furniture artwork are AI-generated.
-The rug, default character, and effects are drawn in Phaser. To try the optional cel-shaded character,
-append `?sprite=b` to the game URL. This preview uses an AI-generated
-Option B concept sprite with simple walk bobbing, not the final animation set.
+The rug and effects are drawn in Phaser. The default character uses an
+AI-generated Option B concept sprite and four-frame walk cycle; it is not
+the final directional animation set. Append `?sprite=original` to view the
+original Phaser-drawn character.
 
 ## Local checks
 

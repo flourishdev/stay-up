@@ -1,19 +1,72 @@
 import { expect, test } from "@playwright/test";
 
-test("loads the optional Option B sprite preview", async ({ page }) => {
+test("loads the default Option B sprite", async ({ page }) => {
   const sprite = page.waitForResponse((response) =>
     response.url().endsWith("/art/option-b-idle.png"),
   );
-  await page.goto("/?sprite=b");
+  const walk = page.waitForResponse((response) =>
+    response.url().endsWith("/art/option-b-walk.png"),
+  );
+  await page.goto("/");
   expect((await sprite).ok()).toBe(true);
+  expect((await walk).ok()).toBe(true);
   await expect(page.getByRole("status")).toHaveText("Ready");
   await expect(page.locator("#game canvas")).toBeVisible();
+});
+
+test("animates Option B while moving and restores idle on release", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (
+      ...args: Parameters<typeof original>
+    ) {
+      const image = args[0];
+      if (
+        image instanceof HTMLImageElement ||
+        image instanceof HTMLCanvasElement ||
+        image instanceof ImageBitmap
+      ) {
+        if (image.width === 84 && image.height === 198) {
+          document.documentElement.dataset.optionBTexture = "idle";
+        } else if (image.width === 2172 && image.height === 724) {
+          document.documentElement.dataset.optionBTexture = "walk";
+          const frames = document.documentElement.dataset.optionBFrames ?? "";
+          const frame = String(args[1]);
+          if (!frames.split(",").includes(frame)) {
+            document.documentElement.dataset.optionBFrames = `${frames},${frame}`;
+          }
+        }
+      }
+      return Reflect.apply(original, this, args);
+    };
+  });
+  await page.goto("/");
+  await expect(page.getByRole("status")).toHaveText("Ready");
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-option-b-texture", "idle");
+  await page.keyboard.down("ArrowRight");
+  try {
+    await expect(root).toHaveAttribute("data-option-b-texture", "walk");
+    await expect
+      .poll(
+        async () =>
+          (await root.getAttribute("data-option-b-frames"))
+            ?.split(",")
+            .filter(Boolean).length,
+      )
+      .toBeGreaterThan(1);
+  } finally {
+    await page.keyboard.up("ArrowRight");
+  }
+  await expect(root).toHaveAttribute("data-option-b-texture", "idle");
 });
 
 test("moves the child with the keyboard and stops at the bed", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?sprite=original");
   await expect(page.getByRole("status")).toHaveText("Ready");
   const canvas = page.locator("#game canvas");
   const footY = () =>
