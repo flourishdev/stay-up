@@ -21,6 +21,52 @@ const state: TagState = {
 };
 
 describe("local fairy tag rules", () => {
+  it("prevents tags through the wardrobe and chooses a visible target instead", () => {
+    const hidden: TagState = {
+      participants: [
+        { id: "human", position: { x: 538, y: 240 } },
+        { id: "bot-1", position: { x: 560, y: 207 } },
+      ],
+      fairyId: "human",
+      tagAvailableAt: 0,
+    };
+    expect(attemptTag(hidden, "human", 0)).toBe(hidden);
+    const withVisible = {
+      ...hidden,
+      participants: [
+        ...hidden.participants,
+        { id: "bot-2", position: { x: 500, y: 240 } },
+      ],
+    };
+    expect(attemptTag(withVisible, "human", 0).fairyId).toBe("bot-2");
+    const botFairy = { ...hidden, fairyId: "bot-1" };
+    expect(attemptTag(botFairy, "bot-1", 0)).toBe(botFairy);
+  });
+  it.each([
+    [
+      { x: 122, y: 260 },
+      { x: 145, y: 240 },
+    ],
+    [
+      { x: 582, y: 359 },
+      { x: 605, y: 339 },
+    ],
+  ])(
+    "allows nearby tags across sight-transparent furniture",
+    (actor, target) => {
+      const tagState: TagState = {
+        participants: [
+          { id: "human", position: actor },
+          { id: "bot-1", position: target },
+        ],
+        fairyId: "human",
+        tagAvailableAt: 0,
+      };
+      expect(attemptTag(tagState, "human", 0).fairyId).toBe("bot-1");
+      const botFairy = { ...tagState, fairyId: "bot-1" };
+      expect(attemptTag(botFairy, "bot-1", 0).fairyId).toBe("human");
+    },
+  );
   it("starts or restarts with distinct spawn positions and one human fairy", () => {
     for (const count of [1, 2, 3]) {
       const initial = startTagSession(count);

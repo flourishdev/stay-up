@@ -197,6 +197,23 @@ Plan for **public state**, **per-player private state**, and **server-only state
 
 ### Fog of war and witnessed actions
 
+**Local bedroom visibility:** `apps/game/src/map-geometry.ts` defines separate
+movement-obstacle and sight-blocker rectangles, and `line-of-sight.ts` provides
+a Phaser-independent finite segment test. A blocker touching the segment,
+including an endpoint or corner, blocks sight; callers provide finite coordinates
+and positive-size rectangles. Doorways can be represented by gaps between wall
+rectangles. In the single-room tag prototype the wardrobe blocks sight; the bed
+and chest block movement but not sight. Tags require an unobstructed path, and
+the fairy bot pursues visible players or patrols when none are visible. The
+scene dims occluded floor cells and hides obstructed actors and effects. The
+overlay samples 8-unit cells and applies a 6-pixel Canvas 2D blur; entity
+visibility and tag decisions use the unblurred ground-point test. This is an
+approximate visual overlay over an exact ground-point test, not multiplayer
+security. The geometry interface does not yet model room bounds or doorway
+metadata, and the bedroom movement code still uses its existing furniture data.
+Sight radius, additional furniture classifications and partial visibility remain
+product decisions.
+
 Target M4 for networked fog of war. The proposed architecture computes each player's authorized visibility on the server using authoritative positions and approved visibility geometry. Keep movement collision and sight obstruction metadata distinct where necessary. Render fog on the client from permitted information; a graphical mask alone is not a security boundary. Filter snapshots, entity updates, action events and associated effects per recipient, including wand and dust animations. A witness may infer the fairy's identity from legitimately observed actions, but events must not expose unrelated private role data. Define what actors, targets and partial witnesses may receive in OpenSpec. Avoid replaying concealed historical actions on reconnect or when an entity becomes visible again. Exact radius, occlusion algorithm, update cadence and audio rules remain open; validate framework support for recipient-specific replication before adoption.
 
 Test visible versus concealed actions, visibility transitions, obstacle boundaries, reconnect snapshots and unauthorized event payloads using multiple clients. Inspect actual network data, not only rendered screens.
@@ -300,4 +317,9 @@ Use `AGENTS.md` to guide Codex and other coding agents. Agents may propose code,
 
 ## 15. Next implementation step
 
-**M0:** Initialize the repository workspace, scaffold a minimal Phaser + Vite + TypeScript client, add strict typechecking and tests, and verify the project runs locally and in GitHub Actions. Then proceed to **M1:** a single controllable kid in the bedroom.
+The owner accepted the local M2 fairy-tag experience and chose to pursue
+reusable offline visibility and map foundations before multiplayer. The current
+bedroom visibility implementation is local only. A multi-room map model and
+the layout of additional house rooms remain to be specified; do not treat the
+current room geometry or renderer as server-side authorization. Multiplayer
+rooms and server-owned simulation remain later work.

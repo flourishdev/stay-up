@@ -86,6 +86,18 @@ The first milestone is **not** the full hidden-role game. It is a deliberately s
 - Tagging uses the same deliberate proximity-based wand-and-fairy-dust action planned for the final game, rather than automatic contact alone.
 - **Proposed prototype outcome:** transfer “it” to the tagged child instead of putting them to sleep. Keep the prototype role indicator separate from ordinary character artwork; remove public role indicators in hidden-role mode.
 
+**Current local tag mode:** The owner accepted the M2 free-play tag experience.
+One human can select among five child appearances and play with one to three
+local bots. A successful tag transfers the visible fairy role; the tagged
+participant rests for two seconds before becoming the fairy. This visible-fairy
+presentation is specific to tag mode and does not decide hidden-role rules.
+
+An offline bedroom line-of-sight implementation is being developed after M2:
+the wardrobe blocks sight, but the bed and chest do not. Both bot targeting and
+tag eligibility use that visibility. This first local implementation does not
+settle the future house layout, other sight blockers, multiplayer visibility,
+or the final hidden-role game's rules.
+
 ### Bot behavior
 
 Bots arrive early so gameplay can be tested without recruiting a group:
@@ -138,6 +150,11 @@ Favor whimsical, gentle, non-threatening audio cues. Specific music, sound desig
 | **M7 — Polish & Release** | Safe, polished playable release | Security, performance, deployment, accessibility, mobile evaluation, monitoring |
 
 Milestones represent **sequencing**, not commitments to dates. Keep detailed issue planning focused on the current and next milestone.
+
+**Current direction:** The owner accepted M2 and elected to pursue reusable
+offline map and visibility work before multiplayer rooms. M3 still denotes
+multiplayer sessions, and M4 still includes server-authoritative networked fog
+of war; early local visibility does not complete either milestone.
 
 ## 9. MVP boundaries
 

@@ -1,4 +1,10 @@
-import { moveChild, spawnPoints, type Point } from "./bedroom";
+import {
+  bedroomSightBlockers,
+  moveChild,
+  spawnPoints,
+  type Point,
+} from "./bedroom";
+import { hasLineOfSight } from "./line-of-sight";
 
 export interface Participant {
   id: string;
@@ -77,7 +83,15 @@ export function attemptTag(
   );
   if (!actor) return state;
   const target = state.participants
-    .filter((participant) => participant.id !== actorId)
+    .filter(
+      (participant) =>
+        participant.id !== actorId &&
+        hasLineOfSight(
+          actor.position,
+          participant.position,
+          bedroomSightBlockers,
+        ),
+    )
     .map((participant) => ({
       participant,
       distance: Math.hypot(
