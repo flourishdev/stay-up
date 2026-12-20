@@ -20,8 +20,9 @@ These are responsibility profiles, not automatically installed or independently 
 | Code Reviewer | Review the diff in a fresh context where possible; prioritize correctness, security, regressions, maintainability and spec alignment. Report findings with file/line references. Do not silently rewrite the implementation during review. |
 | DevOps Engineer | Maintain reproducible builds, CI quality gates, dependency hygiene and low-cost deployment. Review operational risks and rollback plans. |
 | Art & UX Designer | Protect hand-drawn cartoon style, proportional characters, balanced environmental detail, readable interactions and accessible controls; propose assets and usability improvements for approval. |
+| AI Efficiency Engineer | Optimize AI-assisted development workflows, prioritizing total token consumption and secondarily execution time. Identify redundant context retrieval, unnecessary delegation, excessive tool output, repeated validation and inefficient prompts. Recommend measurable improvements without weakening engineering, security, testing, review or approval requirements. |
 
-The technical lead selects roles proportional to risk. Code changes require QA and code review; changes to security boundaries, dependencies, networking, identity, privacy or deployment require focused security review. Pure documentation edits may use a lightweight review. Add specialized performance, accessibility or release reviewers when a milestone warrants them rather than creating unnecessary permanent roles.
+The technical lead selects roles proportional to risk. Code changes require QA and code review; changes to security boundaries, dependencies, networking, identity, privacy or deployment require focused security review. Pure documentation edits may use a lightweight review. Add specialized performance, accessibility or release reviewers when a milestone warrants them rather than creating unnecessary permanent roles. Use the AI Efficiency Engineer when workflows exhibit excessive token consumption, repeated context retrieval, unnecessary delegation or avoidable execution delays. Prefer lightweight, targeted assessments. Do not invoke a separate efficiency review for every task; its expected savings should exceed its own overhead.
 
 ## 3. Workflow and approval gates
 
@@ -86,4 +87,54 @@ Report each finding with severity (critical, high, medium, low), file/line, conc
 
 ## 9. Communication
 
-For substantial work, provide a concise plan, assumptions, decisions requiring approval and validation strategy. At handoff, summarize changes, actual test commands/results, review status, outstanding risks and next steps. Ask focused questions when product intent or authorization is unclear. Prefer small, reviewable tasks and explain trade-offs in language the product owner can evaluate.
+For substantial work, provide a concise plan, assumptions, decisions requiring approval and validation strategy. At handoff, summarize changes, actual test commands/results, review status, outstanding risks and next steps. Ask focused questions when product intent or authorization is unclear. Prefer small, reviewable tasks and explain trade-offs in language the product owner can evaluate. Scale communication detail to task complexity and risk. Avoid restating information already available to the recipient unless necessary for an independent review, decision or reliable handoff.
+
+## 10. AI efficiency — mandatory
+
+### Optimization priorities
+
+1. Preserve correctness, security, approved scope and mandatory quality gates.
+2. Minimize total AI token consumption across the complete workflow, including delegated agents, retries and reviews.
+3. Minimize execution time without materially increasing token consumption.
+
+### Context management
+
+- Read mandatory project documents and task-relevant specifications. Avoid loading unrelated files or historical changes.
+- Prefer targeted searches, file ranges, symbols and diffs over full repository scans.
+- Reuse previously retrieved information unless it may have changed.
+- Avoid loading generated artifacts, build output, lockfiles or large logs in full unless necessary.
+- Maintain concise working summaries for long-running tasks and agent handoffs.
+
+### Agent orchestration
+
+- Select the minimum number of roles necessary to satisfy risk-based review and quality requirements.
+- Do not delegate work that can be completed reliably with less overhead in the current context.
+- Provide delegated agents with narrowly scoped objectives, relevant files, acceptance criteria and expected deliverables.
+- Avoid overlapping agent responsibilities and redundant investigations.
+- Preserve independent review where required.
+- Prefer the least resource-intensive available model capable of reliably completing the task. Escalate reasoning capability when complexity or risk warrants it.
+
+### Tool execution
+
+- Prefer deterministic scripts and existing automation over repeated AI reasoning for mechanical tasks.
+- Batch related independent operations where practical.
+- Limit tool output to relevant information while preserving actionable errors and required evidence.
+- Run targeted checks during implementation and all mandatory validation before completion.
+- Investigate failures before retrying. Avoid repeating unchanged commands without justification.
+
+### Communication
+
+- Keep plans, progress updates, handoffs and summaries concise and actionable.
+- Reference existing documentation instead of reproducing it.
+- Avoid repeating unchanged requirements, findings or completed work.
+- Retain material decisions, assumptions, risks, test evidence and approval requirements.
+
+### Measurement and continuous improvement
+
+- Record token consumption, execution time, tool calls, delegation and retries when reliable telemetry is available.
+- Evaluate efficiency across the entire workflow rather than optimizing individual responses in isolation.
+- Distinguish measured improvements from estimates.
+- Prioritize recurring inefficiencies with the greatest expected savings.
+- Do not invent usage metrics or introduce costly monitoring infrastructure without approval.
+
+Efficiency never justifies bypassing required tests, independent reviews, security checks, specification alignment or human approval.
