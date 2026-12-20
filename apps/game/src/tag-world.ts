@@ -2,6 +2,11 @@ import { childRadius, furniture, room, type Point } from "./bedroom";
 import type { Rectangle } from "./map-geometry";
 import { mapSightBlockers, type MultiRoomMap } from "./multi-room-map";
 
+export const secondRoomWardrobes: readonly Rectangle[] = [
+  { x: 960, y: 215, width: 112, height: 58 },
+  { x: 1248, y: 310, width: 112, height: 58 },
+];
+
 /** Temporary layout: two adjacent rooms, connected by one fixed-open doorway. */
 export const tagWorld: MultiRoomMap = {
   rooms: [
@@ -17,8 +22,8 @@ export const tagWorld: MultiRoomMap = {
       state: "open",
     },
   ],
-  movementObstacles: Object.values(furniture),
-  sightBlockers: [{ ...furniture.wardrobe }],
+  movementObstacles: [...Object.values(furniture), ...secondRoomWardrobes],
+  sightBlockers: [{ ...furniture.wardrobe }, ...secondRoomWardrobes],
 };
 
 export const tagBounds = {

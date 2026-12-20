@@ -62,5 +62,6 @@ describe("bot navigation", () => {
 
   it("rejects a target inside furniture", () => {
     expect(nextBotWaypoint({ x: 216, y: 340 }, { x: 200, y: 250 })).toBeNull();
+    expect(nextBotWaypoint({ x: 900, y: 300 }, { x: 1000, y: 240 })).toBeNull();
   });
 });

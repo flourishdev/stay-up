@@ -21,6 +21,17 @@ const state: TagState = {
 };
 
 describe("local fairy tag rules", () => {
+  it("blocks a nearby tag across second-room wardrobe cover", () => {
+    const hidden: TagState = {
+      participants: [
+        { id: "human", position: { x: 950, y: 230 } },
+        { id: "bot-1", position: { x: 970, y: 205 } },
+      ],
+      fairyId: "human",
+      tagAvailableAt: 0,
+    };
+    expect(attemptTag(hidden, "human", 0)).toBe(hidden);
+  });
   it("prevents tags through the wardrobe and chooses a visible target instead", () => {
     const hidden: TagState = {
       participants: [

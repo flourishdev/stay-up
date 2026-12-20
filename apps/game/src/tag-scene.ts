@@ -1,8 +1,8 @@
 import Phaser from "phaser";
 import { drawBedroom } from "./bedroom-art";
 import { room } from "./bedroom";
-import { hasLineOfSight } from "./line-of-sight";
-import { tagBounds, tagSightBlockers } from "./tag-world";
+import { visibilityPolygon } from "./visibility-polygon";
+import { secondRoomWardrobes, tagBounds, tagSightBlockers } from "./tag-world";
 import {
   magicVisible,
   participantRoleSuffix,
@@ -15,6 +15,7 @@ import { botGoal } from "./bot-awareness";
 import { optionBWalkFrame } from "./option-b-animation";
 import { lieDownFrame } from "./lie-down-animation";
 import { fairyWingFrame, kidWalkFrame } from "./experimental-animation";
+
 import {
   characterAssignments,
   characters,
@@ -29,6 +30,9 @@ import {
   startTagSession,
   type TagState,
 } from "./fairy-tag";
+
+// Keep fog beyond the camera edges during the interval between visual updates.
+const fogOverscan = 32;
 
 export class TagScene extends Phaser.Scene {
   private state: TagState = startTagSession(2);
@@ -47,8 +51,11 @@ export class TagScene extends Phaser.Scene {
   private readonly appearances = new Map<string, CharacterId>();
   private effect!: Phaser.GameObjects.Graphics;
   private fogTexture!: Phaser.Textures.CanvasTexture;
+  private fogImage!: Phaser.GameObjects.Image;
   private fogSource!: CanvasRenderingContext2D;
   private fogOrigin?: Point;
+  private fogUpdatedAt = -Infinity;
+  private fogViewX?: number;
   private effectAt?: Point;
   private effectTarget?: Point;
   private effectActor?: string;
@@ -56,6 +63,9 @@ export class TagScene extends Phaser.Scene {
   private effectEndsAt = 0;
   private status?: HTMLElement;
   private tagRequested = false;
+  private fpsFrames = 0;
+  private fpsStartedAt = 0;
+  private fpsDisplay?: HTMLElement;
 
   constructor() {
     super("tag");
@@ -151,6 +161,13 @@ export class TagScene extends Phaser.Scene {
         secondX + room.width,
         room.y + room.height,
       );
+    for (const wardrobe of secondRoomWardrobes) {
+      const front = wardrobe.y + wardrobe.height;
+      const prop = this.add
+        .image(wardrobe.x, front, "wardrobe")
+        .setOrigin(0, 1);
+      prop.setScale(wardrobe.width / prop.width).setDepth(front);
+    }
     this.cameras.main.setBounds(0, 0, 1500, 510);
     const addFrames = (
       key: string,
@@ -206,19 +223,22 @@ export class TagScene extends Phaser.Scene {
     }
     this.effect = this.add.graphics();
     const fogSource = document.createElement("canvas");
-    fogSource.width = tagBounds.width;
+    fogSource.width = Math.min(
+      tagBounds.width,
+      Math.ceil(this.cameras.main.width + 2 * fogOverscan),
+    );
     fogSource.height = tagBounds.height;
     const fogContext = fogSource.getContext("2d");
     if (!fogContext) throw new Error("Canvas is unavailable for fog.");
     this.fogSource = fogContext;
     const fogTexture = this.textures.createCanvas(
       "tag-fog",
-      tagBounds.width,
+      fogSource.width,
       tagBounds.height,
     );
     if (!fogTexture) throw new Error("Unable to create fog texture.");
     this.fogTexture = fogTexture;
-    this.add
+    this.fogImage = this.add
       .image(tagBounds.x, tagBounds.y, "tag-fog")
       .setOrigin(0)
       .setDepth(10000);
@@ -227,6 +247,9 @@ export class TagScene extends Phaser.Scene {
     const restart = document.getElementById("restart-tag");
     const character = document.getElementById("character");
     this.status = document.getElementById("tag-status") ?? undefined;
+    this.fpsDisplay = document.getElementById("tag-fps") ?? undefined;
+    this.fpsFrames = 0;
+    this.fpsStartedAt = performance.now();
     if (
       !(select instanceof HTMLSelectElement) ||
       !(restart instanceof HTMLButtonElement) ||
@@ -256,6 +279,8 @@ export class TagScene extends Phaser.Scene {
     this.tagRequested = false;
     this.effect.clear();
     this.fogOrigin = undefined;
+    this.fogViewX = undefined;
+    this.fogUpdatedAt = -Infinity;
     for (const sprite of this.sprites.values()) sprite.destroy();
     for (const label of this.labels.values()) label.destroy();
     this.sprites.clear();
@@ -307,9 +332,18 @@ export class TagScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
+    const now = performance.now();
+    this.fpsFrames++;
+    const fpsElapsed = now - this.fpsStartedAt;
+    if (fpsElapsed >= 1000) {
+      if (this.fpsDisplay)
+        this.fpsDisplay.textContent = `FPS: ${Math.round((this.fpsFrames * 1000) / fpsElapsed)}`;
+      this.fpsFrames = 0;
+      this.fpsStartedAt = now;
+    }
     const seconds = Math.min(delta / 1000, 0.05);
     // Timers use monotonic elapsed time even when movement is capped after a slow frame.
-    this.elapsed = (performance.now() - this.sessionStartedAt) / 1000;
+    this.elapsed = (now - this.sessionStartedAt) / 1000;
     const controlsFocused = document
       .getElementById("tag-controls")
       ?.contains(document.activeElement);
@@ -400,41 +434,57 @@ export class TagScene extends Phaser.Scene {
   private renderParticipants(seconds: number) {
     const viewer = this.state.participants.find((p) => p.id === "human");
     if (!viewer) return;
-    const canSee = (position: Point) =>
-      hasLineOfSight(viewer.position, position, tagSightBlockers);
-    if (
+    const viewX = Math.max(
+      tagBounds.x,
+      Math.min(
+        tagBounds.x + tagBounds.width - this.fogSource.canvas.width,
+        this.cameras.main.scrollX - fogOverscan,
+      ),
+    );
+    const fogMoved =
       !this.fogOrigin ||
       this.fogOrigin.x !== viewer.position.x ||
-      this.fogOrigin.y !== viewer.position.y
-    ) {
-      this.fogSource.clearRect(0, 0, tagBounds.width, tagBounds.height);
+      this.fogOrigin.y !== viewer.position.y ||
+      this.fogViewX !== viewX;
+    // Fog is visual only; exact actor visibility and tags still update each frame.
+    if (fogMoved && performance.now() - this.fogUpdatedAt >= 50) {
+      const viewport = {
+        x: viewX,
+        y: tagBounds.y,
+        width: this.fogSource.canvas.width,
+        height: tagBounds.height,
+      };
+      const polygon = visibilityPolygon(
+        viewer.position,
+        viewport,
+        tagSightBlockers,
+      );
+      this.fogImage.setPosition(viewX, tagBounds.y);
+      this.fogSource.clearRect(0, 0, viewport.width, viewport.height);
       this.fogSource.fillStyle = "rgba(32, 21, 45, 0.64)";
-      const cell = 8;
-      for (let x = tagBounds.x; x < tagBounds.x + tagBounds.width; x += cell) {
-        for (
-          let y = tagBounds.y;
-          y < tagBounds.y + tagBounds.height;
-          y += cell
-        ) {
-          const width = Math.min(cell, tagBounds.x + tagBounds.width - x);
-          const height = Math.min(cell, tagBounds.y + tagBounds.height - y);
-          if (!canSee({ x: x + width / 2, y: y + height / 2 }))
-            this.fogSource.fillRect(
-              x - tagBounds.x,
-              y - tagBounds.y,
-              width,
-              height,
-            );
-        }
+      this.fogSource.fillRect(0, 0, viewport.width, viewport.height);
+      if (polygon.length) {
+        this.fogSource.save();
+        this.fogSource.globalCompositeOperation = "destination-out";
+        this.fogSource.beginPath();
+        this.fogSource.moveTo(polygon[0].x - viewX, polygon[0].y - tagBounds.y);
+        for (const point of polygon.slice(1))
+          this.fogSource.lineTo(point.x - viewX, point.y - tagBounds.y);
+        this.fogSource.closePath();
+        this.fogSource.fillStyle = "#000";
+        this.fogSource.fill();
+        this.fogSource.restore();
       }
       const context = this.fogTexture.context;
-      context.clearRect(0, 0, tagBounds.width, tagBounds.height);
+      context.clearRect(0, 0, viewport.width, viewport.height);
       context.save();
       context.filter = "blur(6px)";
       context.drawImage(this.fogSource.canvas, 0, 0);
       context.restore();
       this.fogTexture.refresh();
       this.fogOrigin = { ...viewer.position };
+      this.fogViewX = viewX;
+      this.fogUpdatedAt = performance.now();
     }
     for (const participant of this.state.participants) {
       // Keep the actor in fairy form while the wand-and-dust action is visible.
