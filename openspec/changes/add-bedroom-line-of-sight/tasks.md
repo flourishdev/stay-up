@@ -8,11 +8,11 @@
 ## 2. Local presentation
 
 - [x] 2.1 Render softened local fog and hide occluded actors; verify actor hide and restore in a browser and document the local-only boundary.
-- [ ] 2.2 Verify hidden fairy-status and magic-effect suppression with direct browser coverage, and investigate any failures.
+- [x] 2.2 Verify hidden fairy-status and magic-effect suppression with direct browser coverage, and investigate any failures.
 
 ## 3. Integration and review
 
-- [ ] 3.1 Run unit, lint, formatting, typecheck, build and browser checks after all changes; obtain independent review and resolve or explicitly accept findings.
+- [x] 3.1 Run unit, lint, formatting, typecheck, build and browser checks after all changes; obtain independent review and resolve or explicitly accept findings.
 
 ## Workflow follow-up
 

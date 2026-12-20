@@ -1,5 +1,78 @@
 import { expect, test } from "@playwright/test";
 
+test("hides unseen fairy status and magic until it returns to view", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const fill = CanvasRenderingContext2D.prototype.fill;
+    Object.assign(window, { __magicFills: 0 });
+    CanvasRenderingContext2D.prototype.fill = function (...args) {
+      if (
+        typeof this.fillStyle === "string" &&
+        /(?:rgba?\(255,\s*232,\s*165|#ffe8a5)/i.test(this.fillStyle)
+      ) {
+        (window as unknown as { __magicFills: number }).__magicFills++;
+      }
+      return Reflect.apply(fill, this, args);
+    };
+  });
+  await page.clock.install();
+  await page.goto("/?mode=tag");
+  await page.clock.runFor(100);
+  await page.locator("#game canvas").click();
+  await page.keyboard.down("ArrowLeft");
+  await page.clock.runFor(500);
+  await page.keyboard.up("ArrowLeft");
+  await page.keyboard.down("ArrowUp");
+  await page.clock.runFor(400);
+  await page.keyboard.up("ArrowUp");
+  await page.keyboard.press("Space");
+  await page.clock.runFor(100);
+  await expect(page.locator("#tag-status")).toHaveText("Fairy magic in motion");
+  const magicFills = () =>
+    page.evaluate(
+      () => (window as unknown as { __magicFills: number }).__magicFills,
+    );
+  expect(await magicFills()).toBeGreaterThan(0);
+  await page.keyboard.down("ArrowDown");
+  await page.clock.runFor(450);
+  await page.keyboard.up("ArrowDown");
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(5000);
+  await page.keyboard.up("ArrowRight");
+  await expect(page.locator("#tag-status")).toContainText("bot-2 is resting");
+  await page.keyboard.down("ArrowUp");
+  await page.clock.runFor(750);
+  await page.keyboard.up("ArrowUp");
+  const status = page.locator("#tag-status");
+  const players = page.getByRole("list", { name: "Players" });
+  let sawBot2Fairy = false;
+  let hiddenMagicFills: number | undefined;
+  let sawBot1Fairy = false;
+  for (let i = 0; i < 200; i++) {
+    await page.clock.runFor(50);
+    const message = await status.innerText();
+    if (hiddenMagicFills === undefined) {
+      if (message === "bot-2 is the fairy") sawBot2Fairy = true;
+      if (sawBot2Fairy && message === "The fairy is out of sight") {
+        await expect(players).not.toContainText("Fairy");
+        hiddenMagicFills = await magicFills();
+      }
+    } else {
+      expect(await magicFills()).toBe(hiddenMagicFills);
+      if (message === "bot-1 is the fairy") {
+        sawBot1Fairy = true;
+        break;
+      }
+      expect(message).toBe("The fairy is out of sight");
+    }
+  }
+  expect(sawBot2Fairy).toBe(true);
+  expect(hiddenMagicFills).toBeDefined();
+  expect(sawBot1Fairy).toBe(true);
+  await expect(players).toContainText("bot-1 (Rocket) — Fairy");
+});
+
 test("occluded children disappear and reappear around the wardrobe", async ({
   page,
 }) => {

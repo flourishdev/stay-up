@@ -21,5 +21,5 @@ The local single-room game has ground-plane collision and deterministic bot navi
 
 - The overlay is approximate and blur/filter support and performance vary by browser and hardware; verify visually and profile before broader deployment.
 - Sprite/label concealment and effect suppression are local presentation only. A multiplayer server must filter snapshots and events per recipient.
-- Hidden fairy-status and effect suppression lack direct browser coverage; preserve this as a review limitation rather than asserting it was tested.
+- Direct browser coverage verifies hidden fairy status and magic-effect suppression through a role transfer; exact visual-pixel fidelity remains outside that test's scope.
 - Accepted M2's requirements are synced to the main `local-fairy-tag` specification; read its tag and pursuit requirements together with this change's added visibility condition.
