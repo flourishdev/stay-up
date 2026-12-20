@@ -64,6 +64,16 @@ Run these commands from the repository root:
 | `npm run build --workspace @stay-up/game` | Typecheck and production build                              |
 | `npm run test:browser`                    | Chromium startup and controls in development and production |
 
+During iteration, run a relevant test file or browser project, for example:
+
+```sh
+npx vitest run tests/tag-world.test.ts
+npx playwright test tests/browser/two-room.spec.ts --project=development
+```
+
+These targeted checks do not replace the complete applicable checks before
+handoff, including both development and production-preview browser coverage.
+
 ## Browser startup tests
 
 From the repository root, run `npx playwright install chromium` after
@@ -72,6 +82,21 @@ starts its own dev server and builds and serves a production preview.
 In Windows PowerShell, use `npx.cmd` and `npm.cmd` if script wrappers are blocked.
 
 CI serves the output from its earlier Build step instead of rebuilding it.
+To do the same locally, build after the last build-affecting change and run the
+browser tests only if that build succeeds:
+
+```sh
+npm run build --workspace @stay-up/game && PLAYWRIGHT_USE_EXISTING_BUILD=1 npm run test:browser
+```
+
+In PowerShell, run the build first; only after it succeeds, use
+`$env:PLAYWRIGHT_USE_EXISTING_BUILD = "1"` and run `npm run test:browser`.
+Remove the setting afterward with
+`Remove-Item Env:PLAYWRIGHT_USE_EXISTING_BUILD`. Rebuild before rerunning
+production-preview tests whenever source or other build inputs change. The
+build includes typechecking; report the build result as typecheck evidence
+when it ran against the same final inputs. This does not change CI's checks.
+
 To reproduce the dependency gate locally, run
 `npm audit --audit-level=high --include=dev`.
 

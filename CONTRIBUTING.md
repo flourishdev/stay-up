@@ -32,6 +32,10 @@ npx --yes --package=@fission-ai/openspec@2.4.1 -- openspec validate CHANGE_NAME 
 In Windows PowerShell, use `npx.cmd` if script wrappers are blocked.
 For agent-assisted work, use `openspec-propose` to draft a change and
 `openspec-apply-change` to work through the approved tasks.
+Follow the installed workflow's refresh requirements: the current apply skill
+requires rerunning apply instructions after each completed task. Reuse previously
+retrieved context where still current and the workflow permits it; refresh it
+when resuming, the relevant state changes, or the workflow requires it.
 
 ## Verify and request review
 
@@ -50,3 +54,18 @@ For agent-assisted work, use `openspec-propose` to draft a change and
 - In the pull request, link the issue and spec and summarize checks, review
   findings, and remaining risks. Required CI must pass and the product owner
   must authorize merge. A local pass or agent review alone is not approval.
+
+## Optional efficiency evidence
+
+For comparable tasks, record the following in the handoff when reliable data
+is available. Omit unavailable values; do not estimate them as measurements.
+Keep secrets and sensitive information out of the record.
+
+- Scope and environment: task, revision, and relevant tool/model versions.
+- Usage: total tokens across the workflow, elapsed time, and tool calls, if reported.
+- Delegation and retries: review contexts used and material retries, with reasons.
+- Validation: commands, results, and checks not run; note substantive changes
+  made after a check. Link review findings and remaining risks.
+
+Compare similar tasks and report measured results separately from estimates.
+This record does not replace the review, security, testing, or approval gates.
