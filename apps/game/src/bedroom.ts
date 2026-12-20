@@ -1,12 +1,6 @@
-export interface Point {
-  x: number;
-  y: number;
-}
-
-export interface Footprint extends Point {
-  width: number;
-  height: number;
-}
+import type { Point, Rectangle } from "./map-geometry";
+export type { Point } from "./map-geometry";
+export type Footprint = Rectangle;
 
 export const room: Footprint = { x: 50, y: 138, width: 700, height: 332 };
 export const furniture = {
@@ -15,6 +9,12 @@ export const furniture = {
   wardrobe: { x: 548, y: 217, width: 112, height: 58 },
   chest: { x: 592, y: 349, width: 94, height: 48 },
 } satisfies Record<string, Footprint>;
+
+// A tall wardrobe blocks sight; floor-level bed and chest do not.
+// Sight and movement footprints are separate, even where coordinates coincide.
+export const bedroomSightBlockers: readonly Footprint[] = [
+  { x: 548, y: 217, width: 112, height: 58 },
+];
 
 export const spawnPoints = {
   a: { x: 216, y: 419 },

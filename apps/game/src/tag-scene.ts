@@ -1,7 +1,16 @@
 import Phaser from "phaser";
 import { drawBedroom } from "./bedroom-art";
-import { furniture, spawnPoints, type Point } from "./bedroom";
+import { bedroomSightBlockers, room } from "./bedroom";
+import { hasLineOfSight } from "./line-of-sight";
+import {
+  magicVisible,
+  participantRoleSuffix,
+  participantVisible,
+  tagStatus,
+} from "./tag-visibility";
+import { furniture, type Point } from "./bedroom";
 import { nextBotWaypoint } from "./bot-navigation";
+import { botGoal } from "./bot-awareness";
 import { optionBWalkFrame } from "./option-b-animation";
 import { lieDownFrame } from "./lie-down-animation";
 import { fairyWingFrame, kidWalkFrame } from "./experimental-animation";
@@ -36,6 +45,9 @@ export class TagScene extends Phaser.Scene {
   private readonly directions = new Map<string, number>();
   private readonly appearances = new Map<string, CharacterId>();
   private effect!: Phaser.GameObjects.Graphics;
+  private fogTexture!: Phaser.Textures.CanvasTexture;
+  private fogSource!: CanvasRenderingContext2D;
+  private fogOrigin?: Point;
   private effectAt?: Point;
   private effectTarget?: Point;
   private effectActor?: string;
@@ -168,6 +180,21 @@ export class TagScene extends Phaser.Scene {
       }
     }
     this.effect = this.add.graphics();
+    const fogSource = document.createElement("canvas");
+    fogSource.width = room.width;
+    fogSource.height = room.height;
+    const fogContext = fogSource.getContext("2d");
+    if (!fogContext) throw new Error("Canvas is unavailable for fog.");
+    this.fogSource = fogContext;
+    const fogTexture = this.textures.createCanvas(
+      "tag-fog",
+      room.width,
+      room.height,
+    );
+    if (!fogTexture) throw new Error("Unable to create fog texture.");
+    this.fogTexture = fogTexture;
+    this.add.image(room.x, room.y, "tag-fog").setOrigin(0).setDepth(10000);
+    this.events.once("shutdown", () => this.textures.remove("tag-fog"));
     const select = document.getElementById("bot-count");
     const restart = document.getElementById("restart-tag");
     const character = document.getElementById("character");
@@ -200,6 +227,7 @@ export class TagScene extends Phaser.Scene {
     this.effectEndsAt = 0;
     this.tagRequested = false;
     this.effect.clear();
+    this.fogOrigin = undefined;
     for (const sprite of this.sprites.values()) sprite.destroy();
     for (const label of this.labels.values()) label.destroy();
     this.sprites.clear();
@@ -280,27 +308,7 @@ export class TagScene extends Phaser.Scene {
     for (const bot of bots) {
       const isFairy = this.state.fairyId === bot.id;
       if (isFairy && !botMayChase(this.state, bot.id, this.elapsed)) continue;
-      const other = this.state.participants
-        .filter((p) => p.id !== bot.id)
-        .sort(
-          (a, b) =>
-            Math.hypot(
-              a.position.x - bot.position.x,
-              a.position.y - bot.position.y,
-            ) -
-              Math.hypot(
-                b.position.x - bot.position.x,
-                b.position.y - bot.position.y,
-              ) || a.id.localeCompare(b.id),
-        )[0];
-      const destinations = Object.values(spawnPoints);
-      const goal =
-        isFairy && other
-          ? other.position
-          : destinations[
-              (Math.floor(this.elapsed / 5) + Number(bot.id.slice(4))) %
-                destinations.length
-            ];
+      const goal = botGoal(this.state, bot, this.elapsed);
       const waypoint = nextBotWaypoint(bot.position, goal);
       if (waypoint) {
         const dx = waypoint.x - bot.position.x;
@@ -327,7 +335,14 @@ export class TagScene extends Phaser.Scene {
         (p) => p.id === this.state.fairyId,
       )?.position;
     }
-    if (this.effectTime && this.effectAt && this.effectTarget) {
+    const human = this.state.participants.find((p) => p.id === "human");
+    if (
+      this.effectTime &&
+      this.effectAt &&
+      this.effectTarget &&
+      human &&
+      magicVisible(human.position, this.effectAt, this.effectTarget)
+    ) {
       this.effect
         .setPosition(this.effectAt.x, this.effectAt.y)
         .setDepth(this.effectAt.y + 1)
@@ -353,6 +368,35 @@ export class TagScene extends Phaser.Scene {
   }
 
   private renderParticipants(seconds: number) {
+    const viewer = this.state.participants.find((p) => p.id === "human");
+    if (!viewer) return;
+    const canSee = (position: Point) =>
+      hasLineOfSight(viewer.position, position, bedroomSightBlockers);
+    if (
+      !this.fogOrigin ||
+      this.fogOrigin.x !== viewer.position.x ||
+      this.fogOrigin.y !== viewer.position.y
+    ) {
+      this.fogSource.clearRect(0, 0, room.width, room.height);
+      this.fogSource.fillStyle = "rgba(32, 21, 45, 0.64)";
+      const cell = 8;
+      for (let x = room.x; x < room.x + room.width; x += cell) {
+        for (let y = room.y; y < room.y + room.height; y += cell) {
+          const width = Math.min(cell, room.x + room.width - x);
+          const height = Math.min(cell, room.y + room.height - y);
+          if (!canSee({ x: x + width / 2, y: y + height / 2 }))
+            this.fogSource.fillRect(x - room.x, y - room.y, width, height);
+        }
+      }
+      const context = this.fogTexture.context;
+      context.clearRect(0, 0, room.width, room.height);
+      context.save();
+      context.filter = "blur(6px)";
+      context.drawImage(this.fogSource.canvas, 0, 0);
+      context.restore();
+      this.fogTexture.refresh();
+      this.fogOrigin = { ...viewer.position };
+    }
     for (const participant of this.state.participants) {
       // Keep the actor in fairy form while the wand-and-dust action is visible.
       const resting = isResting(this.state, participant.id, this.elapsed);
@@ -367,6 +411,9 @@ export class TagScene extends Phaser.Scene {
       const sprite = this.sprites.get(participant.id);
       const label = this.labels.get(participant.id);
       if (!sprite || !label) continue;
+      const visible = participantVisible(viewer, participant);
+      sprite.setVisible(visible);
+      label.setVisible(visible);
       const previous = this.previousPositions.get(participant.id);
       const dx = previous ? participant.position.x - previous.x : 0;
       const moving =
@@ -433,34 +480,23 @@ export class TagScene extends Phaser.Scene {
         .setDepth(participant.position.y + 1);
     }
     if (this.status) {
-      const message =
-        this.effectTime > 0
-          ? "Fairy magic in motion"
-          : isResting(this.state, "human", this.elapsed)
-            ? "You are resting — fairy transformation coming"
-            : isResting(this.state, this.state.fairyId, this.elapsed)
-              ? `${this.state.fairyId} is resting — fairy transformation coming`
-              : this.state.fairyId === "human"
-                ? this.elapsed >= this.state.tagAvailableAt
-                  ? "You are the fairy — Space to tag"
-                  : "You are the fairy — magic recharging"
-                : `${this.state.fairyId} is the fairy`;
+      const message = tagStatus(
+        this.state,
+        viewer,
+        this.elapsed,
+        this.effectTime > 0 &&
+          magicVisible(viewer.position, this.effectAt, this.effectTarget),
+      );
       if (this.status.textContent !== message)
         this.status.textContent = message;
     }
     const list = document.getElementById("tag-players");
     if (list) {
-      const displayedFairy =
-        this.effectTime > 0
-          ? this.effectActor
-          : isResting(this.state, this.state.fairyId, this.elapsed)
-            ? undefined
-            : this.state.fairyId;
       const names = this.state.participants.map((p) => {
         const appearance = characters.find(
           (c) => c.id === this.appearances.get(p.id),
         );
-        return `${p.id === "human" ? "You" : p.id} (${appearance?.label ?? "Child"})${p.id === displayedFairy ? " — Fairy" : isResting(this.state, p.id, this.elapsed) ? " — Resting" : ""}`;
+        return `${p.id === "human" ? "You" : p.id} (${appearance?.label ?? "Child"})${participantRoleSuffix(this.state, viewer, p, this.elapsed, this.effectTime > 0 ? this.effectActor : undefined)}`;
       });
       if (
         Array.from(list.children, (child) => child.textContent).join("|") !==

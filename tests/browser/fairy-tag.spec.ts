@@ -1,5 +1,88 @@
 import { expect, test } from "@playwright/test";
 
+test("occluded children disappear and reappear around the wardrobe", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = CanvasRenderingContext2D.prototype.drawImage;
+    const counts: Record<string, number> = {};
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 8;
+    const sample = canvas.getContext("2d")!;
+    const signature = (image: HTMLImageElement) => {
+      sample.clearRect(0, 0, 8, 8);
+      Reflect.apply(original, sample, [image, 0, 0, 8, 8]);
+      return Array.from(sample.getImageData(0, 0, 8, 8).data).join(",");
+    };
+    Object.assign(window, {
+      __spriteDrawCounts: counts,
+      __spriteSignature: signature,
+    });
+    const signatures = new WeakMap<HTMLImageElement, string>();
+    CanvasRenderingContext2D.prototype.drawImage = function (
+      image,
+      ...args: number[]
+    ) {
+      if (
+        image instanceof HTMLImageElement &&
+        image.naturalWidth === 2172 &&
+        image.naturalHeight === 724
+      ) {
+        let key = signatures.get(image);
+        if (!key) {
+          key = signature(image);
+          signatures.set(image, key);
+        }
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      return Reflect.apply(original, this, [image, ...args]);
+    };
+  });
+  await page.clock.install();
+  await page.goto("/?mode=tag");
+  await page.clock.runFor(100);
+  await expect(page.locator("#game-status")).toHaveText("Ready");
+  await page.getByLabel("Computer players").selectOption("3");
+  await page.getByRole("button", { name: "Start / restart" }).click();
+  await page.locator("#game canvas").click();
+  await page.clock.runFor(100);
+  const flower = await page.evaluate(async () => {
+    const image = new Image();
+    image.src = "/art/kid-flower.png";
+    await image.decode();
+    return (
+      window as unknown as {
+        __spriteSignature: (image: HTMLImageElement) => string;
+      }
+    ).__spriteSignature(image);
+  });
+  const draws = () =>
+    page.evaluate(
+      (key) =>
+        (window as unknown as { __spriteDrawCounts: Record<string, number> })
+          .__spriteDrawCounts[key] ?? 0,
+      flower,
+    );
+  const before = await draws();
+  await page.clock.runFor(100);
+  expect(await draws()).toBeGreaterThan(before);
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(3300);
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.down("ArrowUp");
+  await page.clock.runFor(1050);
+  await page.keyboard.up("ArrowUp");
+  const hidden = await draws();
+  await page.clock.runFor(100);
+  expect(await draws()).toBe(hidden);
+  await page.keyboard.down("ArrowDown");
+  await page.clock.runFor(1050);
+  await page.keyboard.up("ArrowDown");
+  const restored = await draws();
+  await page.clock.runFor(100);
+  expect(await draws()).toBeGreaterThan(restored);
+});
+
 test("starts and restarts local fairy tag with the selected bot count", async ({
   page,
 }) => {

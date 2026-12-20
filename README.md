@@ -31,10 +31,19 @@ To try the local fairy-tag prototype, choose **Play fairy tag** below the
 bedroom or append `?mode=tag`. Select a character and one to three computer
 players, then use **Start / restart** to apply the selections. Move with WASD or arrow keys;
 when you are the fairy, press Space near another participant to tag them.
+After using the setup controls, click the game canvas or move focus away from
+the controls to return keyboard input to the game.
 After a tag, the tagged player rests for two seconds before becoming the
 fairy; movement and tagging are paused during that rest. Tag is free play
 with no timer or winner. This prototype is under active
 development; the fairy artwork and bot navigation are not final.
+
+The wardrobe blocks sight in fairy tag; the bed and chest do not. Areas behind
+the wardrobe are dimmed, obstructed characters are hidden, and both players and
+bots need a clear line of sight to tag. A fairy bot pursues the nearest visible
+child and patrols when it sees no target. Hidden characters and their labels
+are not drawn; hidden role and rest details are omitted from the player list.
+This is a local prototype; it does not provide multiplayer information security.
 
 ## Local checks
 
@@ -45,7 +54,7 @@ Run these commands from the repository root:
 | `npm run format:check`                    | App, tests, tool configuration, and README formatting       |
 | `npm run lint`                            | JavaScript and TypeScript lint rules                        |
 | `npm run typecheck`                       | Strict TypeScript for the browser app                       |
-| `npm run test:unit`                       | Vitest movement, spawn clearance, and collision tests       |
+| `npm run test:unit`                       | Vitest movement, tag, bots, collision and visibility tests  |
 | `npm run build --workspace @stay-up/game` | Typecheck and production build                              |
 | `npm run test:browser`                    | Chromium startup and controls in development and production |
 
