@@ -42,6 +42,7 @@ export class TagScene extends Phaser.Scene {
   private effectTime = 0;
   private effectEndsAt = 0;
   private status?: HTMLElement;
+  private tagRequested = false;
 
   constructor() {
     super("tag");
@@ -76,6 +77,7 @@ export class TagScene extends Phaser.Scene {
     const controls = document.getElementById("tag-controls");
     if (!controls) throw new Error("Missing tag controls.");
     const focusControls = () => {
+      this.tagRequested = false;
       keyboard.resetKeys();
       keyboard.disableGlobalCapture();
     };
@@ -90,9 +92,26 @@ export class TagScene extends Phaser.Scene {
     };
     controls.addEventListener("focusin", focusControls);
     controls.addEventListener("focusout", leaveControls);
+    const requestTag = (event: KeyboardEvent) => {
+      if (!event.repeat && !controls.contains(document.activeElement)) {
+        this.tagRequested = true;
+      }
+    };
+    keyboard.on("keydown-SPACE", requestTag);
+    const focusGame = () => {
+      if (
+        document.activeElement instanceof HTMLElement &&
+        controls.contains(document.activeElement)
+      ) {
+        document.activeElement.blur();
+      }
+    };
+    this.input.on("pointerdown", focusGame);
     this.events.once("shutdown", () => {
       controls.removeEventListener("focusin", focusControls);
       controls.removeEventListener("focusout", leaveControls);
+      keyboard.off("keydown-SPACE", requestTag);
+      this.input.off("pointerdown", focusGame);
       keyboard.enableGlobalCapture();
     });
     drawBedroom(this);
@@ -179,6 +198,7 @@ export class TagScene extends Phaser.Scene {
     this.sessionStartedAt = performance.now();
     this.effectTime = 0;
     this.effectEndsAt = 0;
+    this.tagRequested = false;
     this.effect.clear();
     for (const sprite of this.sprites.values()) sprite.destroy();
     for (const label of this.labels.values()) label.destroy();
@@ -252,8 +272,8 @@ export class TagScene extends Phaser.Scene {
         this.elapsed,
       );
     }
-    if (Phaser.Input.Keyboard.JustDown(this.keys.space) && !controlsFocused)
-      this.tag("human");
+    if (this.tagRequested && !controlsFocused) this.tag("human");
+    this.tagRequested = false;
     const bots = this.state.participants.filter(
       (participant) => participant.id !== "human",
     );

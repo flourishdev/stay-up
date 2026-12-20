@@ -46,6 +46,49 @@ test("starts and restarts local fairy tag with the selected bot count", async ({
   expect(errors).toEqual([]);
 });
 
+test("a tag makes a bot rest before it becomes fairy and restart restores the session", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/?mode=tag");
+  await page.clock.runFor(100);
+  await expect(page.locator("#game-status")).toHaveText("Ready");
+  await page.getByLabel("Computer players").selectOption("1");
+  await page.getByRole("button", { name: "Start / restart" }).click();
+  const players = page.getByRole("list", { name: "Players" });
+  await expect(players).toContainText("You (Lavender) — Fairy");
+  await page.locator("#game canvas").click();
+  await expect(
+    page.getByRole("button", { name: "Start / restart" }),
+  ).not.toBeFocused();
+  await page.keyboard.down("ArrowLeft");
+  await page.clock.runFor(500);
+  await page.keyboard.up("ArrowLeft");
+  await page.keyboard.down("ArrowUp");
+  await page.clock.runFor(400);
+  await page.keyboard.up("ArrowUp");
+  await page.keyboard.press("Space");
+  await page.clock.runFor(100);
+  await expect(page.locator("#tag-status")).toHaveText("Fairy magic in motion");
+  await expect(players).toContainText("bot-1");
+  await expect(players).toContainText("Resting");
+  await page.clock.runFor(600);
+  await expect(page.locator("#tag-status")).toContainText("bot-1 is resting");
+  await page.clock.runFor(1100);
+  await expect(page.locator("#tag-status")).toContainText("bot-1 is resting");
+  await page.clock.runFor(300);
+  await expect(page.locator("#tag-status")).toHaveText("Fairy magic in motion");
+  await expect(players).toContainText("You (Lavender) — Resting");
+  await page.clock.runFor(600);
+  await expect(page.locator("#tag-status")).toContainText("You are resting");
+  await page.getByRole("button", { name: "Start / restart" }).click();
+  await expect(page.locator("#tag-status")).toHaveText(
+    "You are the fairy — Space to tag",
+  );
+  await expect(players).toContainText("You (Lavender) — Fairy");
+  await expect(players).not.toContainText("Resting");
+});
+
 test("setup controls work with keyboard while gameplay keys are inactive", async ({
   page,
 }) => {
