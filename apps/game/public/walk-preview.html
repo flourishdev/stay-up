@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Experimental walk preview — Stay Up!</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 2rem;
+        background: #201b2d;
+        color: #fff1df;
+        font:
+          1rem system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      main {
+        max-width: 38rem;
+        margin: auto;
+      }
+      canvas {
+        width: min(100%, 480px);
+        height: auto;
+        background: #dfcbb4;
+        border-radius: 1rem;
+      }
+      button,
+      input {
+        margin: 0.5rem;
+      }
+      a {
+        color: #ffda9d;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Experimental walk preview</h1>
+      <p>A generated six-frame attempt, shown separately from the game.</p>
+      <canvas
+        id="preview"
+        width="480"
+        height="320"
+        aria-label="Looping experimental walking animation"
+      ></canvas>
+      <p>
+        <button id="toggle" type="button">Pause</button
+        ><label for="speed">Speed</label
+        ><input id="speed" type="range" min="2" max="12" value="7" />
+        <span id="rate">7</span> frames/sec
+      </p>
+      <p>
+        The frames may repeat similar strides; this is for visual review, not
+        finished artwork.
+      </p>
+      <p><a href="./?mode=tag">Back to fairy tag</a></p>
+    </main>
+    <script>
+      const canvas = document.querySelector("#preview");
+      const context = canvas.getContext("2d");
+      const sprite = new Image();
+      sprite.src = "./art/experimental-lavender-walk.png";
+      const speed = document.querySelector("#speed");
+      const rate = document.querySelector("#rate");
+      const toggle = document.querySelector("#toggle");
+      let playing = true;
+      let frame = 0;
+      let previous = 0;
+      let accumulated = 0;
+      speed.addEventListener("input", () => {
+        rate.textContent = speed.value;
+      });
+      toggle.addEventListener("click", () => {
+        playing = !playing;
+        toggle.textContent = playing ? "Pause" : "Play";
+      });
+      function draw(time) {
+        const elapsed = previous ? Math.min(time - previous, 100) : 0;
+        previous = time;
+        if (playing) {
+          accumulated += elapsed;
+          const frameTime = 1000 / Number(speed.value);
+          while (accumulated >= frameTime) {
+            frame = (frame + 1) % 6;
+            accumulated -= frameTime;
+          }
+        }
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = "#aa927d";
+        context.fillRect(0, 270, 480, 50);
+        if (sprite.complete && sprite.naturalWidth) {
+          context.drawImage(sprite, frame * 362, 0, 362, 724, 161, 0, 160, 320);
+        }
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+    </script>
+  </body>
+</html>

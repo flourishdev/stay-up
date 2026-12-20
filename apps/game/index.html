@@ -13,10 +13,35 @@
         <p id="game-status" role="status">Starting…</p>
       </header>
       <div id="game" aria-label="Bedroom playground"></div>
-      <p class="controls">
+      <p class="controls" id="playground-controls">
         <kbd>WASD</kbd> or <kbd>Arrow keys</kbd> Move <span>·</span>
-        <kbd>Space</kbd> Preview magic
+        <kbd>Space</kbd> Preview magic <span>·</span>
+        <a href="?mode=tag">Play fairy tag</a>
       </p>
+      <div id="tag-controls" hidden>
+        <p class="controls">
+          <kbd>WASD</kbd> or <kbd>Arrow keys</kbd> Move <span>·</span>
+          <kbd>Space</kbd> Tag when fairy
+        </p>
+        <label for="character">Your character</label>
+        <select id="character">
+          <option value="lavender">Lavender</option>
+          <option value="rocket">Rocket</option>
+          <option value="sunset">Sunset</option>
+          <option value="flower">Flower</option>
+          <option value="teal">Teal glasses</option>
+        </select>
+        <label for="bot-count">Computer players</label>
+        <select id="bot-count">
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
+        </select>
+        <button type="button" id="restart-tag">Start / restart</button>
+        <p id="tag-status" role="status"></p>
+        <ul id="tag-players" aria-label="Players"></ul>
+        <a href="?">Bedroom playground</a>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

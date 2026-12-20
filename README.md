@@ -27,6 +27,15 @@ AI-generated Option B concept sprite and four-frame walk cycle; it is not
 the final directional animation set. Append `?sprite=original` to view the
 original Phaser-drawn character.
 
+To try the local fairy-tag prototype, choose **Play fairy tag** below the
+bedroom or append `?mode=tag`. Select a character and one to three computer
+players, then use **Start / restart** to apply the selections. Move with WASD or arrow keys;
+when you are the fairy, press Space near another participant to tag them.
+After a tag, the tagged player rests for two seconds before becoming the
+fairy; movement and tagging are paused during that rest. Tag is free play
+with no timer or winner. This prototype is under active
+development; the fairy artwork and bot navigation are not final.
+
 ## Local checks
 
 Run these commands from the repository root:

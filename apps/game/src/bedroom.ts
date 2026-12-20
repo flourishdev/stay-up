@@ -10,7 +10,8 @@ export interface Footprint extends Point {
 
 export const room: Footprint = { x: 50, y: 138, width: 700, height: 332 };
 export const furniture = {
-  bed: { x: 132, y: 221, width: 172, height: 78 },
+  // The bed's illustrated headboard extends above its occupied floor area.
+  bed: { x: 132, y: 250, width: 172, height: 49 },
   wardrobe: { x: 548, y: 217, width: 112, height: 58 },
   chest: { x: 592, y: 349, width: 94, height: 48 },
 } satisfies Record<string, Footprint>;
@@ -19,6 +20,7 @@ export const spawnPoints = {
   a: { x: 216, y: 419 },
   b: { x: 89, y: 338 },
   c: { x: 510, y: 421 },
+  d: { x: 408, y: 191 },
 } satisfies Record<string, Point>;
 export const childRadius = 9;
 const speed = 165;
