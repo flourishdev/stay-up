@@ -2,10 +2,12 @@ import Phaser from "phaser";
 import { drawBedroom, drawChild } from "./bedroom-art";
 import { furniture, moveChild, spawnPoints } from "./bedroom";
 import { optionBWalkFrame } from "./option-b-animation";
+import { TagScene } from "./tag-scene";
 
 const gameContainer = document.getElementById("game");
 const gameStatus = document.getElementById("game-status");
 const magicDuration = 0.55;
+const tagMode = new URLSearchParams(location.search).get("mode") === "tag";
 const useOptionB =
   new URLSearchParams(location.search).get("sprite") !== "original";
 
@@ -135,11 +137,18 @@ class BedroomScene extends Phaser.Scene {
   }
 }
 
+const tagControls = document.getElementById("tag-controls");
+const playgroundControls = document.getElementById("playground-controls");
+if (tagControls && playgroundControls) {
+  tagControls.hidden = !tagMode;
+  playgroundControls.hidden = tagMode;
+}
+
 new Phaser.Game({
   type: Phaser.CANVAS,
   parent: gameContainer,
   width: 800,
   height: 510,
   backgroundColor: "#262238",
-  scene: new BedroomScene(gameStatus),
+  scene: tagMode ? new TagScene() : new BedroomScene(gameStatus),
 });

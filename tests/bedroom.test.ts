@@ -47,6 +47,16 @@ describe("bedroom movement", () => {
     );
   });
 
+  it("allows moving left behind the bed above its ground footprint", () => {
+    const behindBed = { x: 330, y: 234 };
+    const moved = moveChild(behindBed, { x: -1, y: 0 }, 2);
+    expect(moved.x).toBeLessThan(furniture.bed.x);
+    expect(moved.y).toBe(behindBed.y);
+    expect(moveChild({ x: 330, y: 270 }, { x: -1, y: 0 }, 1).x).toBe(
+      furniture.bed.x + furniture.bed.width + childRadius,
+    );
+  });
+
   it.each(Object.values(spawnPoints))("keeps spawn %j clear", (spawn) => {
     for (const direction of [
       { x: 1, y: 0 },
