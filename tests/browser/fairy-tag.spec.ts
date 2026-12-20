@@ -19,6 +19,7 @@ test("hides unseen fairy status and magic until it returns to view", async ({
   await page.clock.install();
   await page.goto("/?mode=tag");
   await page.clock.runFor(100);
+  await expect(page.locator("#game-status")).toHaveText("Ready");
   await page.locator("#game canvas").click();
   await page.keyboard.down("ArrowLeft");
   await page.clock.runFor(500);
@@ -34,24 +35,16 @@ test("hides unseen fairy status and magic until it returns to view", async ({
       () => (window as unknown as { __magicFills: number }).__magicFills,
     );
   expect(await magicFills()).toBeGreaterThan(0);
-  await page.keyboard.down("ArrowDown");
-  await page.clock.runFor(450);
-  await page.keyboard.up("ArrowDown");
-  await page.keyboard.down("ArrowRight");
-  await page.clock.runFor(5000);
-  await page.keyboard.up("ArrowRight");
-  await expect(page.locator("#tag-status")).toContainText("bot-2 is resting");
-  await page.keyboard.down("ArrowUp");
-  await page.clock.runFor(750);
-  await page.keyboard.up("ArrowUp");
   const status = page.locator("#tag-status");
   const players = page.getByRole("list", { name: "Players" });
+  let sawBot2Rest = false;
   let sawBot2Fairy = false;
   let hiddenMagicFills: number | undefined;
   let sawBot1Fairy = false;
-  for (let i = 0; i < 200; i++) {
+  const observe = async () => {
     await page.clock.runFor(50);
     const message = await status.innerText();
+    if (message.includes("bot-2 is resting")) sawBot2Rest = true;
     if (hiddenMagicFills === undefined) {
       if (message === "bot-2 is the fairy") sawBot2Fairy = true;
       if (sawBot2Fairy && message === "The fairy is out of sight") {
@@ -62,11 +55,24 @@ test("hides unseen fairy status and magic until it returns to view", async ({
       expect(await magicFills()).toBe(hiddenMagicFills);
       if (message === "bot-1 is the fairy") {
         sawBot1Fairy = true;
-        break;
+        return;
       }
       expect(message).toBe("The fairy is out of sight");
     }
+  };
+  for (const [key, duration] of [
+    ["ArrowDown", 450],
+    ["ArrowRight", 3800],
+    ["ArrowUp", 750],
+    ["ArrowRight", 600],
+    ["ArrowUp", 600],
+  ] as const) {
+    await page.keyboard.down(key);
+    for (let elapsed = 0; elapsed < duration; elapsed += 50) await observe();
+    await page.keyboard.up(key);
   }
+  for (let i = 0; i < 200 && !sawBot1Fairy; i++) await observe();
+  expect(sawBot2Rest).toBe(true);
   expect(sawBot2Fairy).toBe(true);
   expect(hiddenMagicFills).toBeDefined();
   expect(sawBot1Fairy).toBe(true);
@@ -151,6 +157,10 @@ test("occluded children disappear and reappear around the wardrobe", async ({
   await page.keyboard.down("ArrowDown");
   await page.clock.runFor(1050);
   await page.keyboard.up("ArrowDown");
+  // Return the revealed character to the following camera's viewport.
+  await page.keyboard.down("ArrowLeft");
+  await page.clock.runFor(800);
+  await page.keyboard.up("ArrowLeft");
   const restored = await draws();
   await page.clock.runFor(100);
   expect(await draws()).toBeGreaterThan(restored);

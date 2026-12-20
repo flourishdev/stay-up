@@ -1,6 +1,7 @@
-import { bedroomSightBlockers, type Point } from "./bedroom";
+import type { Point } from "./bedroom";
 import { isResting, type Participant, type TagState } from "./fairy-tag";
 import { hasLineOfSight } from "./line-of-sight";
+import { tagSightBlockers } from "./tag-world";
 
 export function participantVisible(
   viewer: Participant,
@@ -8,7 +9,7 @@ export function participantVisible(
 ): boolean {
   return (
     participant.id === viewer.id ||
-    hasLineOfSight(viewer.position, participant.position, bedroomSightBlockers)
+    hasLineOfSight(viewer.position, participant.position, tagSightBlockers)
   );
 }
 
@@ -21,8 +22,8 @@ export function magicVisible(
   return (
     !!actor &&
     !!target &&
-    hasLineOfSight(viewer, actor, bedroomSightBlockers) &&
-    hasLineOfSight(viewer, target, bedroomSightBlockers)
+    hasLineOfSight(viewer, actor, tagSightBlockers) &&
+    hasLineOfSight(viewer, target, tagSightBlockers)
   );
 }
 

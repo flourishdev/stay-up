@@ -1,7 +1,8 @@
 import Phaser from "phaser";
 import { drawBedroom } from "./bedroom-art";
-import { bedroomSightBlockers, room } from "./bedroom";
+import { room } from "./bedroom";
 import { hasLineOfSight } from "./line-of-sight";
+import { tagBounds, tagSightBlockers } from "./tag-world";
 import {
   magicVisible,
   participantRoleSuffix,
@@ -126,7 +127,31 @@ export class TagScene extends Phaser.Scene {
       this.input.off("pointerdown", focusGame);
       keyboard.enableGlobalCapture();
     });
-    drawBedroom(this);
+    drawBedroom(this, true);
+    const secondX = room.x + room.width;
+    const height = room.height / 0.73;
+    this.add
+      .image(secondX, room.y + room.height - height, "moonlit-bedroom")
+      .setOrigin(0)
+      .setDisplaySize(room.width, height)
+      .setDepth(-1);
+    this.add
+      .graphics()
+      .lineStyle(3, 0x46334c)
+      .lineBetween(secondX, room.y, secondX + room.width, room.y)
+      .lineBetween(
+        secondX,
+        room.y + room.height,
+        secondX + room.width,
+        room.y + room.height,
+      )
+      .lineBetween(
+        secondX + room.width,
+        room.y,
+        secondX + room.width,
+        room.y + room.height,
+      );
+    this.cameras.main.setBounds(0, 0, 1500, 510);
     const addFrames = (
       key: string,
       boxes: readonly (readonly [number, number, number, number])[],
@@ -181,19 +206,22 @@ export class TagScene extends Phaser.Scene {
     }
     this.effect = this.add.graphics();
     const fogSource = document.createElement("canvas");
-    fogSource.width = room.width;
-    fogSource.height = room.height;
+    fogSource.width = tagBounds.width;
+    fogSource.height = tagBounds.height;
     const fogContext = fogSource.getContext("2d");
     if (!fogContext) throw new Error("Canvas is unavailable for fog.");
     this.fogSource = fogContext;
     const fogTexture = this.textures.createCanvas(
       "tag-fog",
-      room.width,
-      room.height,
+      tagBounds.width,
+      tagBounds.height,
     );
     if (!fogTexture) throw new Error("Unable to create fog texture.");
     this.fogTexture = fogTexture;
-    this.add.image(room.x, room.y, "tag-fog").setOrigin(0).setDepth(10000);
+    this.add
+      .image(tagBounds.x, tagBounds.y, "tag-fog")
+      .setOrigin(0)
+      .setDepth(10000);
     this.events.once("shutdown", () => this.textures.remove("tag-fog"));
     const select = document.getElementById("bot-count");
     const restart = document.getElementById("restart-tag");
@@ -256,6 +284,8 @@ export class TagScene extends Phaser.Scene {
           .setOrigin(0.5, 1),
       );
     }
+    const player = this.sprites.get("human");
+    if (player) this.cameras.main.startFollow(player);
     this.renderParticipants(0);
   }
 
@@ -371,25 +401,34 @@ export class TagScene extends Phaser.Scene {
     const viewer = this.state.participants.find((p) => p.id === "human");
     if (!viewer) return;
     const canSee = (position: Point) =>
-      hasLineOfSight(viewer.position, position, bedroomSightBlockers);
+      hasLineOfSight(viewer.position, position, tagSightBlockers);
     if (
       !this.fogOrigin ||
       this.fogOrigin.x !== viewer.position.x ||
       this.fogOrigin.y !== viewer.position.y
     ) {
-      this.fogSource.clearRect(0, 0, room.width, room.height);
+      this.fogSource.clearRect(0, 0, tagBounds.width, tagBounds.height);
       this.fogSource.fillStyle = "rgba(32, 21, 45, 0.64)";
       const cell = 8;
-      for (let x = room.x; x < room.x + room.width; x += cell) {
-        for (let y = room.y; y < room.y + room.height; y += cell) {
-          const width = Math.min(cell, room.x + room.width - x);
-          const height = Math.min(cell, room.y + room.height - y);
+      for (let x = tagBounds.x; x < tagBounds.x + tagBounds.width; x += cell) {
+        for (
+          let y = tagBounds.y;
+          y < tagBounds.y + tagBounds.height;
+          y += cell
+        ) {
+          const width = Math.min(cell, tagBounds.x + tagBounds.width - x);
+          const height = Math.min(cell, tagBounds.y + tagBounds.height - y);
           if (!canSee({ x: x + width / 2, y: y + height / 2 }))
-            this.fogSource.fillRect(x - room.x, y - room.y, width, height);
+            this.fogSource.fillRect(
+              x - tagBounds.x,
+              y - tagBounds.y,
+              width,
+              height,
+            );
         }
       }
       const context = this.fogTexture.context;
-      context.clearRect(0, 0, room.width, room.height);
+      context.clearRect(0, 0, tagBounds.width, tagBounds.height);
       context.save();
       context.filter = "blur(6px)";
       context.drawImage(this.fogSource.canvas, 0, 0);

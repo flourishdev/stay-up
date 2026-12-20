@@ -1,0 +1,72 @@
+import { childRadius, furniture, room, type Point } from "./bedroom";
+import type { Rectangle } from "./map-geometry";
+import { mapSightBlockers, type MultiRoomMap } from "./multi-room-map";
+
+/** Temporary layout: two adjacent rooms, connected by one fixed-open doorway. */
+export const tagWorld: MultiRoomMap = {
+  rooms: [
+    { id: "bedroom", bounds: room },
+    { id: "second-room", bounds: { ...room, x: room.x + room.width } },
+  ],
+  doorways: [
+    {
+      id: "doorway",
+      rooms: ["bedroom", "second-room"],
+      start: { x: room.x + room.width, y: 265 },
+      end: { x: room.x + room.width, y: 345 },
+      state: "open",
+    },
+  ],
+  movementObstacles: Object.values(furniture),
+  sightBlockers: [{ ...furniture.wardrobe }],
+};
+
+export const tagBounds = {
+  x: room.x,
+  y: room.y,
+  width: room.width * 2,
+  height: room.height,
+};
+export const tagSightBlockers = mapSightBlockers(tagWorld);
+const wallBlockers = mapSightBlockers({ ...tagWorld, sightBlockers: [] });
+const solids: readonly Rectangle[] = [
+  ...wallBlockers,
+  ...tagWorld.movementObstacles,
+];
+const speed = 165;
+
+/** Swept axis collision shared by players and bots. */
+export function moveInTagWorld(
+  position: Point,
+  direction: Point,
+  seconds: number,
+): Point {
+  const distance =
+    (speed * seconds) / Math.max(1, Math.hypot(direction.x, direction.y));
+  const moveAxis = (point: Point, delta: number, axis: "x" | "y") => {
+    if (delta === 0) return point[axis];
+    const across = axis === "x" ? "y" : "x";
+    const size = axis === "x" ? "width" : "height";
+    const acrossSize = axis === "x" ? "height" : "width";
+    const start = point[axis];
+    let end = Math.max(
+      tagBounds[axis] + childRadius,
+      Math.min(tagBounds[axis] + tagBounds[size] - childRadius, start + delta),
+    );
+    for (const obstacle of solids) {
+      if (
+        point[across] <= obstacle[across] - childRadius ||
+        point[across] >= obstacle[across] + obstacle[acrossSize] + childRadius
+      )
+        continue;
+      const near = obstacle[axis] - childRadius;
+      const far = obstacle[axis] + obstacle[size] + childRadius;
+      if (delta > 0 && start <= near) end = Math.min(end, near);
+      if (delta < 0 && start >= far) end = Math.max(end, far);
+    }
+    return end;
+  };
+  const x = moveAxis(position, direction.x * distance, "x");
+  const y = moveAxis({ x, y: position.y }, direction.y * distance, "y");
+  return { x, y };
+}

@@ -3,7 +3,7 @@ import { furniture, room } from "./bedroom";
 
 const ink = 0x46334c;
 
-export function drawBedroom(scene: Phaser.Scene): void {
+export function drawBedroom(scene: Phaser.Scene, doorway = false): void {
   const frame = scene.add.graphics().setDepth(-2);
   frame.fillStyle(0x535170).fillRoundedRect(37, 5, 726, 475, 14);
   frame.fillStyle(0xb9826a).fillRect(room.x, room.y, room.width, room.height);
@@ -18,9 +18,29 @@ export function drawBedroom(scene: Phaser.Scene): void {
   }
 
   const background = scene.add.graphics();
-  background
-    .lineStyle(3, ink)
-    .strokeRect(room.x, room.y, room.width, room.height);
+  background.lineStyle(3, ink);
+  if (doorway) {
+    background.lineBetween(room.x, room.y, room.x + room.width, room.y);
+    background.lineBetween(
+      room.x,
+      room.y + room.height,
+      room.x + room.width,
+      room.y + room.height,
+    );
+    background.lineBetween(room.x, room.y, room.x, room.y + room.height);
+    background.lineBetween(
+      room.x + room.width,
+      room.y,
+      room.x + room.width,
+      265,
+    );
+    background.lineBetween(
+      room.x + room.width,
+      345,
+      room.x + room.width,
+      room.y + room.height,
+    );
+  } else background.strokeRect(room.x, room.y, room.width, room.height);
 
   background.fillStyle(0x87638c).fillRoundedRect(314, 313, 228, 86, 28);
   background.fillStyle(0xa97f9e).fillRoundedRect(321, 319, 214, 73, 24);

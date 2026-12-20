@@ -1,10 +1,6 @@
-import {
-  bedroomSightBlockers,
-  moveChild,
-  spawnPoints,
-  type Point,
-} from "./bedroom";
+import { spawnPoints, type Point } from "./bedroom";
 import { hasLineOfSight } from "./line-of-sight";
+import { moveInTagWorld, tagSightBlockers } from "./tag-world";
 
 export interface Participant {
   id: string;
@@ -65,7 +61,7 @@ export function moveParticipant(
       participant.id === id
         ? {
             ...participant,
-            position: moveChild(participant.position, direction, seconds),
+            position: moveInTagWorld(participant.position, direction, seconds),
           }
         : participant,
     ),
@@ -86,11 +82,7 @@ export function attemptTag(
     .filter(
       (participant) =>
         participant.id !== actorId &&
-        hasLineOfSight(
-          actor.position,
-          participant.position,
-          bedroomSightBlockers,
-        ),
+        hasLineOfSight(actor.position, participant.position, tagSightBlockers),
     )
     .map((participant) => ({
       participant,

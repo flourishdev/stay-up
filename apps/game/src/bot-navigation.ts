@@ -1,10 +1,11 @@
-import { childRadius, furniture, moveChild, room, type Point } from "./bedroom";
+import { childRadius, furniture, type Point } from "./bedroom";
+import { moveInTagWorld, tagBounds } from "./tag-world";
 
 const step = 20;
-const minX = room.x + childRadius + 1;
-const minY = room.y + childRadius + 1;
-const columns = Math.floor((room.width - 2 * childRadius - 2) / step) + 1;
-const rows = Math.floor((room.height - 2 * childRadius - 2) / step) + 1;
+const minX = tagBounds.x + childRadius + 1;
+const minY = tagBounds.y + childRadius + 1;
+const columns = Math.floor((tagBounds.width - 2 * childRadius - 2) / step) + 1;
+const rows = Math.floor((tagBounds.height - 2 * childRadius - 2) / step) + 1;
 
 function clear(point: Point): boolean {
   return Object.values(furniture).every(
@@ -24,12 +25,12 @@ function node(index: number): Point {
 }
 
 function reachable(from: Point, to: Point): boolean {
-  const x = moveChild(
+  const x = moveInTagWorld(
     from,
     { x: Math.sign(to.x - from.x), y: 0 },
     Math.abs(to.x - from.x) / 165,
   );
-  const y = moveChild(
+  const y = moveInTagWorld(
     x,
     { x: 0, y: Math.sign(to.y - from.y) },
     Math.abs(to.y - from.y) / 165,

@@ -45,6 +45,12 @@ child and patrols when it sees no target. Hidden characters and their labels
 are not drawn; hidden role and rest details are omitted from the player list.
 This is a local prototype; it does not provide multiplayer information security.
 
+Fairy tag now uses a temporary two-room layout with a fixed-open doorway. The
+camera follows the human player; both people and bots can cross the doorway.
+Walls block movement and sight. This layout is not the final house, and door
+interaction and multiplayer are not yet implemented. The separate bedroom
+playground remains single-room.
+
 ## Local checks
 
 Run these commands from the repository root:

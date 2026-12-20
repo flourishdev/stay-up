@@ -201,18 +201,38 @@ Plan for **public state**, **per-player private state**, and **server-only state
 movement-obstacle and sight-blocker rectangles, and `line-of-sight.ts` provides
 a Phaser-independent finite segment test. A blocker touching the segment,
 including an endpoint or corner, blocks sight; callers provide finite coordinates
-and positive-size rectangles. Doorways can be represented by gaps between wall
-rectangles. In the single-room tag prototype the wardrobe blocks sight; the bed
+and non-negative rectangle dimensions (zero thickness represents a wall).
+Doorways can be represented by gaps between wall rectangles. In local tag the wardrobe blocks sight; the bed
 and chest block movement but not sight. Tags require an unobstructed path, and
 the fairy bot pursues visible players or patrols when none are visible. The
 scene dims occluded floor cells and hides obstructed actors and effects. The
 overlay samples 8-unit cells and applies a 6-pixel Canvas 2D blur; entity
 visibility and tag decisions use the unblurred ground-point test. This is an
 approximate visual overlay over an exact ground-point test, not multiplayer
-security. The geometry interface does not yet model room bounds or doorway
-metadata, and the bedroom movement code still uses its existing furniture data.
+security. The basic `MapGeometry` interface contains only obstacle arrays; the
+separate `MultiRoomMap` model below adds room bounds and doorway metadata. The
+single-room playground still uses its existing furniture movement data.
 Sight radius, additional furniture classifications and partial visibility remain
 product decisions.
+
+**Multi-room data model:** `apps/game/src/multi-room-map.ts` provides a pure,
+data-only model of rectangular rooms, shared-wall doorways and independent
+movement/sight obstacles. `validateMultiRoomMap` checks room IDs, finite positive
+room and obstacle sizes, non-overlapping room interiors, distinct connected rooms,
+and finite non-overlapping doorway openings on shared walls. `mapSightBlockers`
+validates the map and derives zero-thickness wall segments with gaps for open
+doors and blockers for closed doors; touching a segment blocks line of sight.
+Hallways may be represented as rooms. The model does not create a house layout,
+change bedroom gameplay or navigation, implement door controls, or decide how
+door state affects movement. Future multiplayer must enforce recipient-specific
+server filtering rather than trusting this local geometry or a visual mask.
+
+**Two-room tag integration:** `tag-world.ts` defines a replaceable, fixed-open
+two-room layout using that map model. Local tag movement, bot routing, sight,
+magic and fog use its world geometry; the single-room playground remains
+separate. The tag camera follows the human within the 1500-by-510 visual world
+bounds, including decorative margins outside the walkable floor. This is not the
+final house design and does not add interactive doors or multiplayer.
 
 Target M4 for networked fog of war. The proposed architecture computes each player's authorized visibility on the server using authoritative positions and approved visibility geometry. Keep movement collision and sight obstruction metadata distinct where necessary. Render fog on the client from permitted information; a graphical mask alone is not a security boundary. Filter snapshots, entity updates, action events and associated effects per recipient, including wand and dust animations. A witness may infer the fairy's identity from legitimately observed actions, but events must not expose unrelated private role data. Define what actors, targets and partial witnesses may receive in OpenSpec. Avoid replaying concealed historical actions on reconnect or when an entity becomes visible again. Exact radius, occlusion algorithm, update cadence and audio rules remain open; validate framework support for recipient-specific replication before adoption.
 

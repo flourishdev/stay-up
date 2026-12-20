@@ -3,7 +3,8 @@ import type { Point, Rectangle } from "./map-geometry";
 /**
  * Tests a finite line segment against rectangular sight blockers. Touching an
  * edge or corner blocks sight, including when either endpoint is on a blocker.
- * Callers must supply finite coordinates and rectangles with positive dimensions.
+ * Callers must supply finite coordinates and non-negative rectangle dimensions;
+ * a zero dimension represents a wall segment and two zero dimensions a point.
  */
 export function hasLineOfSight(
   from: Point,
