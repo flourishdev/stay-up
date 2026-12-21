@@ -205,9 +205,10 @@ and non-negative rectangle dimensions (zero thickness represents a wall).
 Doorways can be represented by gaps between wall rectangles. In local tag the wardrobe blocks sight; the bed
 and chest block movement but not sight. Tags require an unobstructed path, and
 the fairy bot pursues visible players or patrols when none are visible. The
-scene dims occluded floor cells and hides obstructed actors and effects. The
-overlay samples 8-unit cells and applies a 6-pixel Canvas 2D blur; entity
-visibility and tag decisions use the unblurred ground-point test. This is an
+scene dims occluded floor and hides obstructed actors and effects. The
+overlay uses a viewport-bounded visibility polygon, camera overscan and a
+6-pixel Canvas 2D blur; entity visibility and tag decisions use the unblurred
+ground-point test. This is an
 approximate visual overlay over an exact ground-point test, not multiplayer
 security. The basic `MapGeometry` interface contains only obstacle arrays; the
 separate `MultiRoomMap` model below adds room bounds and doorway metadata. The
@@ -227,12 +228,13 @@ change bedroom gameplay or navigation, implement door controls, or decide how
 door state affects movement. Future multiplayer must enforce recipient-specific
 server filtering rather than trusting this local geometry or a visual mask.
 
-**Two-room tag integration:** `tag-world.ts` defines a replaceable, fixed-open
+**Two-room tag integration:** `tag-world.ts` defines a replaceable, initially open
 two-room layout using that map model. Local tag movement, bot routing, sight,
-magic and fog use its world geometry; the single-room playground remains
+magic and fog use open or closed geometry; the single-room playground remains
 separate. The tag camera follows the human within the 1500-by-510 visual world
 bounds, including decorative margins outside the walkable floor. This is not the
-final house design and does not add interactive doors or multiplayer.
+final house design or multiplayer. The local integration handles the current
+vertical doorway only; the data model also supports horizontal doorways.
 
 Target M4 for networked fog of war. The proposed architecture computes each player's authorized visibility on the server using authoritative positions and approved visibility geometry. Keep movement collision and sight obstruction metadata distinct where necessary. Render fog on the client from permitted information; a graphical mask alone is not a security boundary. Filter snapshots, entity updates, action events and associated effects per recipient, including wand and dust animations. A witness may infer the fairy's identity from legitimately observed actions, but events must not expose unrelated private role data. Define what actors, targets and partial witnesses may receive in OpenSpec. Avoid replaying concealed historical actions on reconnect or when an entity becomes visible again. Exact radius, occlusion algorithm, update cadence and audio rules remain open; validate framework support for recipient-specific replication before adoption.
 
@@ -337,9 +339,8 @@ Use `AGENTS.md` to guide Codex and other coding agents. Agents may propose code,
 
 ## 15. Next implementation step
 
-The owner accepted the local M2 fairy-tag experience and chose to pursue
-reusable offline visibility and map foundations before multiplayer. The current
-bedroom visibility implementation is local only. A multi-room map model and
-the layout of additional house rooms remain to be specified; do not treat the
-current room geometry or renderer as server-side authorization. Multiplayer
-rooms and server-owned simulation remain later work.
+The owner accepted the local M2 fairy-tag experience and the provisional
+two-room visibility implementation. An initial local interactive door is under
+review; the final house layout remains to be specified. Do not treat local geometry or rendering as
+server-side authorization. Multiplayer rooms and server-owned simulation remain
+later work. See [offline doors and M3 planning](docs/offline-doors-and-m3-plan.md).

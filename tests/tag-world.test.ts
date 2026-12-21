@@ -1,8 +1,39 @@
 import { describe, expect, it } from "vitest";
 import { hasLineOfSight } from "../apps/game/src/line-of-sight";
-import { moveInTagWorld, tagSightBlockers } from "../apps/game/src/tag-world";
+import {
+  closedTagSightBlockers,
+  moveInTagWorld,
+  tagSightBlockers,
+} from "../apps/game/src/tag-world";
 
 describe("two-room tag geometry", () => {
+  it("blocks movement and sight across the closed doorway while allowing either occupant to exit", () => {
+    expect(moveInTagWorld({ x: 700, y: 305 }, { x: 1, y: 0 }, 1, true).x).toBe(
+      741,
+    );
+    expect(moveInTagWorld({ x: 800, y: 305 }, { x: -1, y: 0 }, 1, true).x).toBe(
+      759,
+    );
+    expect(
+      hasLineOfSight(
+        { x: 700, y: 305 },
+        { x: 800, y: 305 },
+        closedTagSightBlockers,
+      ),
+    ).toBe(false);
+    expect(
+      moveInTagWorld({ x: 749, y: 305 }, { x: -1, y: 0 }, 0.1, true).x,
+    ).toBeLessThan(749);
+    expect(
+      moveInTagWorld({ x: 749, y: 305 }, { x: 1, y: 0 }, 0.1, true).x,
+    ).toBeLessThan(750);
+    expect(
+      moveInTagWorld({ x: 751, y: 305 }, { x: 1, y: 0 }, 0.1, true).x,
+    ).toBeGreaterThan(751);
+    expect(
+      moveInTagWorld({ x: 751, y: 305 }, { x: -1, y: 0 }, 0.1, true).x,
+    ).toBeGreaterThan(750);
+  });
   it("allows crossing the doorway but blocks the adjoining wall even on long steps", () => {
     expect(
       moveInTagWorld({ x: 700, y: 305 }, { x: 1, y: 0 }, 1).x,

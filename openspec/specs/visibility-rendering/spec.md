@@ -1,10 +1,10 @@
-# Visibility Rendering Spec Delta
+# visibility-rendering Specification
 
 ## Purpose
 
 Render local line-of-sight fog efficiently while preserving gameplay visibility rules.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Visual fog follows world visibility
 
@@ -14,8 +14,8 @@ The local game SHALL render softened fog for the current viewport using the curr
 - **WHEN** a wall or tall furniture blocks sight, or an open doorway permits it
 - **THEN** the viewport fog represents the corresponding occluded or visible region
 
-#### Scenario: Camera or world changes
-- **WHEN** the camera, viewer position, or sight-blocking geometry changes
+#### Scenario: Camera or viewer moves
+- **WHEN** the camera or viewer position changes in the current fixed-geometry map
 - **THEN** the visual fog updates to reflect the new view
 
 #### Scenario: Gameplay checks

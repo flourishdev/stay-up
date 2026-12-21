@@ -1,15 +1,20 @@
 import type { Point } from "./bedroom";
 import { isResting, type Participant, type TagState } from "./fairy-tag";
 import { hasLineOfSight } from "./line-of-sight";
-import { tagSightBlockers } from "./tag-world";
+import { closedTagSightBlockers, tagSightBlockers } from "./tag-world";
 
 export function participantVisible(
   viewer: Participant,
   participant: Participant,
+  doorClosed = false,
 ): boolean {
   return (
     participant.id === viewer.id ||
-    hasLineOfSight(viewer.position, participant.position, tagSightBlockers)
+    hasLineOfSight(
+      viewer.position,
+      participant.position,
+      doorClosed ? closedTagSightBlockers : tagSightBlockers,
+    )
   );
 }
 
@@ -18,12 +23,21 @@ export function magicVisible(
   viewer: Point,
   actor?: Point,
   target?: Point,
+  doorClosed = false,
 ): boolean {
   return (
     !!actor &&
     !!target &&
-    hasLineOfSight(viewer, actor, tagSightBlockers) &&
-    hasLineOfSight(viewer, target, tagSightBlockers)
+    hasLineOfSight(
+      viewer,
+      actor,
+      doorClosed ? closedTagSightBlockers : tagSightBlockers,
+    ) &&
+    hasLineOfSight(
+      viewer,
+      target,
+      doorClosed ? closedTagSightBlockers : tagSightBlockers,
+    )
   );
 }
 
@@ -32,6 +46,7 @@ export function tagStatus(
   viewer: Participant,
   now: number,
   effectVisible: boolean,
+  doorClosed = false,
 ): string {
   if (effectVisible) return "Fairy magic in motion";
   if (isResting(state, viewer.id, now))
@@ -39,7 +54,7 @@ export function tagStatus(
   const fairy = state.participants.find(
     (participant) => participant.id === state.fairyId,
   );
-  if (!fairy || !participantVisible(viewer, fairy))
+  if (!fairy || !participantVisible(viewer, fairy, doorClosed))
     return "The fairy is out of sight";
   if (isResting(state, fairy.id, now))
     return `${fairy.id} is resting — fairy transformation coming`;
@@ -55,8 +70,9 @@ export function participantRoleSuffix(
   participant: Participant,
   now: number,
   effectActor?: string,
+  doorClosed = false,
 ): string {
-  if (!participantVisible(viewer, participant)) return "";
+  if (!participantVisible(viewer, participant, doorClosed)) return "";
   const displayedFairy =
     effectActor ??
     (isResting(state, state.fairyId, now) ? undefined : state.fairyId);

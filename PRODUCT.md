@@ -92,10 +92,10 @@ local bots. A successful tag transfers the visible fairy role; the tagged
 participant rests for two seconds before becoming the fairy. This visible-fairy
 presentation is specific to tag mode and does not decide hidden-role rules.
 
-An offline bedroom line-of-sight implementation is being developed after M2:
-the wardrobe blocks sight, but the bed and chest do not. Both bot targeting and
-tag eligibility use that visibility. This first local implementation does not
-settle the future house layout, other sight blockers, multiplayer visibility,
+The accepted offline tag experience has a provisional two-room map and local
+line of sight: wardrobes block sight, while the bed and chest do not. Bot
+targeting and tag eligibility use the same visibility. This local implementation
+does not settle the final house layout, multiplayer visibility,
 or the final hidden-role game's rules.
 
 ### Bot behavior

@@ -1,20 +1,25 @@
 import { spawnPoints, type Point } from "./bedroom";
 import { hasLineOfSight } from "./line-of-sight";
 import type { Participant, TagState } from "./fairy-tag";
-import { tagSightBlockers } from "./tag-world";
+import { closedTagSightBlockers, tagSightBlockers } from "./tag-world";
 
 /** A fairy pursues the nearest visible player, or patrols when it cannot see one. */
 export function botGoal(
   state: TagState,
   bot: Participant,
   elapsed: number,
+  doorClosed = false,
 ): Point {
   if (state.fairyId === bot.id) {
     const visible = state.participants
       .filter(
         (participant) =>
           participant.id !== bot.id &&
-          hasLineOfSight(bot.position, participant.position, tagSightBlockers),
+          hasLineOfSight(
+            bot.position,
+            participant.position,
+            doorClosed ? closedTagSightBlockers : tagSightBlockers,
+          ),
       )
       .sort(
         (a, b) =>
