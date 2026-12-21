@@ -1,6 +1,10 @@
 import { spawnPoints, type Point } from "./bedroom";
 import { hasLineOfSight } from "./line-of-sight";
-import { moveInTagWorld, tagSightBlockers } from "./tag-world";
+import {
+  closedTagSightBlockers,
+  moveInTagWorld,
+  tagSightBlockers,
+} from "./tag-world";
 
 export interface Participant {
   id: string;
@@ -53,6 +57,7 @@ export function moveParticipant(
   direction: Point,
   seconds: number,
   now: number,
+  doorClosed = false,
 ): TagState {
   if (isResting(state, id, now)) return state;
   return {
@@ -61,7 +66,12 @@ export function moveParticipant(
       participant.id === id
         ? {
             ...participant,
-            position: moveInTagWorld(participant.position, direction, seconds),
+            position: moveInTagWorld(
+              participant.position,
+              direction,
+              seconds,
+              doorClosed,
+            ),
           }
         : participant,
     ),
@@ -72,6 +82,7 @@ export function attemptTag(
   state: TagState,
   actorId: string,
   now: number,
+  doorClosed = false,
 ): TagState {
   if (actorId !== state.fairyId || now < state.tagAvailableAt) return state;
   const actor = state.participants.find(
@@ -82,7 +93,11 @@ export function attemptTag(
     .filter(
       (participant) =>
         participant.id !== actorId &&
-        hasLineOfSight(actor.position, participant.position, tagSightBlockers),
+        hasLineOfSight(
+          actor.position,
+          participant.position,
+          doorClosed ? closedTagSightBlockers : tagSightBlockers,
+        ),
     )
     .map((participant) => ({
       participant,

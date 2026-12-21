@@ -24,8 +24,8 @@ The participant who is it SHALL appear as a distinct fairy creature, while all o
 Only the participant who is it SHALL attempt a deliberate magical tag; a successful attempt SHALL transfer it to one eligible nearby participant.
 
 #### Scenario: Valid target
-- **WHEN** it attempts a tag and an eligible target is within the configured range
-- **THEN** exactly one target receives the role and wand and dust feedback is shown
+- **WHEN** it attempts a tag and an eligible target is within the configured range and has unobstructed line of sight
+- **THEN** exactly one target receives the role, and wand and dust feedback is shown only if both action endpoints are visible to the human viewer
 
 #### Scenario: Miss or ineligible actor
 - **WHEN** a participant who is not it attempts to tag, or no eligible target is in range
@@ -51,11 +51,11 @@ Bots SHALL navigate the same bedroom collision geometry as the human, wander whe
 - **THEN** it stays in place and cannot tag for two seconds before chasing
 
 ### Requirement: Readable local play
-The game SHALL identify the human and current fairy using cues that do not rely on color alone, and SHALL display the controls and current tag availability.
+The game SHALL identify the human and the current fairy when visible using cues that do not rely on color alone, and SHALL display the controls and current tag availability without disclosing an obstructed participant's role.
 
 #### Scenario: Role changes
 - **WHEN** the fairy role changes
-- **THEN** the player can identify the new fairy and whether the human can currently tag
+- **THEN** the player can identify the new fairy when visible and whether the human can currently tag, without revealing a fairy who is out of sight
 
 ### Requirement: Distinct child appearances
 The player SHALL be able to select one of five child appearances before starting or restarting tag. Bots SHALL use distinct appearances, and each participant SHALL retain their selected appearance when returning to child form.

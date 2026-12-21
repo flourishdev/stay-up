@@ -21,6 +21,18 @@ const state: TagState = {
 };
 
 describe("local fairy tag rules", () => {
+  it("rejects a tag through a closed door but permits it when open", () => {
+    const nearby: TagState = {
+      participants: [
+        { id: "human", position: { x: 735, y: 305 } },
+        { id: "bot-1", position: { x: 765, y: 305 } },
+      ],
+      fairyId: "human",
+      tagAvailableAt: 0,
+    };
+    expect(attemptTag(nearby, "human", 0, true)).toBe(nearby);
+    expect(attemptTag(nearby, "human", 0, false).fairyId).toBe("bot-1");
+  });
   it("blocks a nearby tag across second-room wardrobe cover", () => {
     const hidden: TagState = {
       participants: [

@@ -4,6 +4,14 @@ import { moveChild } from "../apps/game/src/bedroom";
 import { moveInTagWorld } from "../apps/game/src/tag-world";
 
 describe("bot navigation", () => {
+  it("does not route across the doorway while it is closed", () => {
+    expect(
+      nextBotWaypoint({ x: 700, y: 305 }, { x: 800, y: 305 }, true),
+    ).toBeNull();
+    expect(
+      nextBotWaypoint({ x: 700, y: 305 }, { x: 800, y: 305 }, false),
+    ).not.toBeNull();
+  });
   it("finds a route through the doorway to the second room", () => {
     const goal = { x: 900, y: 305 };
     let position = { x: 700, y: 220 };

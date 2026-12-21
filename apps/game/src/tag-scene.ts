@@ -2,7 +2,23 @@ import Phaser from "phaser";
 import { drawBedroom } from "./bedroom-art";
 import { room } from "./bedroom";
 import { visibilityPolygon } from "./visibility-polygon";
-import { secondRoomWardrobes, tagBounds, tagSightBlockers } from "./tag-world";
+import { hasLineOfSight } from "./line-of-sight";
+import {
+  closedTagSightBlockers,
+  secondRoomWardrobes,
+  tagBounds,
+  tagSightBlockers,
+  tagWorld,
+} from "./tag-world";
+import {
+  advanceDoor,
+  doorAllowsPassage,
+  doorOpenFraction,
+  requestDoor,
+  type DoorState,
+} from "./door-transitions";
+import { resolveDoorwayOccupant } from "./doorway-occupant";
+import { childRadius } from "./bedroom";
 import {
   magicVisible,
   participantRoleSuffix,
@@ -63,6 +79,10 @@ export class TagScene extends Phaser.Scene {
   private effectEndsAt = 0;
   private status?: HTMLElement;
   private tagRequested = false;
+  private doorRequested = false;
+  private door: DoorState = { kind: "open" };
+  private doorClosed = false;
+  private doorArt!: Phaser.GameObjects.Graphics;
   private fpsFrames = 0;
   private fpsStartedAt = 0;
   private fpsDisplay?: HTMLElement;
@@ -135,6 +155,11 @@ export class TagScene extends Phaser.Scene {
       }
     };
     keyboard.on("keydown-SPACE", requestTag);
+    const requestDoorKey = (event: KeyboardEvent) => {
+      if (!event.repeat && !controls.contains(document.activeElement))
+        this.doorRequested = true;
+    };
+    keyboard.on("keydown-F", requestDoorKey);
     const focusGame = () => {
       if (
         document.activeElement instanceof HTMLElement &&
@@ -148,6 +173,7 @@ export class TagScene extends Phaser.Scene {
       controls.removeEventListener("focusin", focusControls);
       controls.removeEventListener("focusout", leaveControls);
       keyboard.off("keydown-SPACE", requestTag);
+      keyboard.off("keydown-F", requestDoorKey);
       this.input.off("pointerdown", focusGame);
       keyboard.enableGlobalCapture();
     });
@@ -182,6 +208,7 @@ export class TagScene extends Phaser.Scene {
         .setOrigin(0, 1);
       prop.setScale(wardrobe.width / prop.width).setDepth(front);
     }
+    this.doorArt = this.add.graphics().setDepth(350);
     this.cameras.main.setBounds(0, 0, 1500, 510);
     const addFrames = (
       key: string,
@@ -291,6 +318,9 @@ export class TagScene extends Phaser.Scene {
     this.effectTime = 0;
     this.effectEndsAt = 0;
     this.tagRequested = false;
+    this.doorRequested = false;
+    this.door = { kind: "open" };
+    this.doorClosed = false;
     this.effect.clear();
     this.fogOrigin = undefined;
     this.fogViewX = undefined;
@@ -333,7 +363,7 @@ export class TagScene extends Phaser.Scene {
     const actor = before.participants.find(
       (participant) => participant.id === id,
     );
-    this.state = attemptTag(before, id, this.elapsed);
+    this.state = attemptTag(before, id, this.elapsed, this.doorClosed);
     if (this.state !== before && actor) {
       this.effectAt = { ...actor.position };
       this.effectTarget = before.participants.find(
@@ -343,6 +373,44 @@ export class TagScene extends Phaser.Scene {
       this.effectTime = 0.55;
       this.effectEndsAt = this.elapsed + 0.55;
     }
+  }
+
+  private nearDoor(position: Point): boolean {
+    const door = tagWorld.doorways[0];
+    const nearestY = Math.max(door.start.y, Math.min(door.end.y, position.y));
+    return Math.hypot(position.x - door.start.x, position.y - nearestY) <= 60;
+  }
+
+  private syncDoor(): void {
+    this.door = advanceDoor(this.door, this.elapsed);
+    const closed = !doorAllowsPassage(this.door, this.elapsed);
+    if (closed === this.doorClosed) return;
+    this.doorClosed = closed;
+    this.fogOrigin = undefined;
+    if (!closed) return;
+    const door = tagWorld.doorways[0];
+    this.state = {
+      ...this.state,
+      participants: this.state.participants.map((participant) => {
+        const p = participant.position;
+        if (
+          Math.abs(p.x - door.start.x) >= childRadius ||
+          p.y <= door.start.y - childRadius ||
+          p.y >= door.end.y + childRadius
+        )
+          return participant;
+        return {
+          ...participant,
+          position: resolveDoorwayOccupant(tagWorld, door.id, p).position,
+        };
+      }),
+    };
+  }
+
+  private toggleDoor(): void {
+    const target = this.door.kind === "open" ? "closed" : "open";
+    this.door = requestDoor(this.door, target, this.elapsed);
+    this.syncDoor();
   }
 
   update(_time: number, delta: number) {
@@ -358,6 +426,7 @@ export class TagScene extends Phaser.Scene {
     const seconds = Math.min(delta / 1000, 0.05);
     // Timers use monotonic elapsed time even when movement is capped after a slow frame.
     this.elapsed = (now - this.sessionStartedAt) / 1000;
+    this.syncDoor();
     const controlsFocused = document
       .getElementById("tag-controls")
       ?.contains(document.activeElement);
@@ -369,6 +438,37 @@ export class TagScene extends Phaser.Scene {
       ? 0
       : Number(this.keys.down.isDown || this.wasd.down.isDown) -
         Number(this.keys.up.isDown || this.wasd.up.isDown);
+    const humanPosition = this.state.participants.find(
+      (p) => p.id === "human",
+    )?.position;
+    if (
+      this.doorRequested &&
+      !controlsFocused &&
+      humanPosition &&
+      !isResting(this.state, "human", this.elapsed) &&
+      this.nearDoor(humanPosition)
+    )
+      this.toggleDoor();
+    this.doorRequested = false;
+    this.doorArt.clear();
+    const door = tagWorld.doorways[0];
+    const openness = doorOpenFraction(this.door, this.elapsed);
+    const angle = (openness * Math.PI) / 2;
+    const doorLength = door.end.y - door.start.y;
+    this.doorArt.lineStyle(9, 0x68445e, 1);
+    this.doorArt.lineBetween(
+      door.start.x,
+      door.start.y,
+      door.start.x + Math.sin(angle) * doorLength,
+      door.start.y + Math.cos(angle) * doorLength,
+    );
+    this.doorArt
+      .fillStyle(0xdbc29a, 1)
+      .fillCircle(door.start.x, door.start.y, 4);
+    const doorStatus = document.getElementById("door-status");
+    const doorText = `Door: ${this.door.kind}`;
+    if (doorStatus && doorStatus.textContent !== doorText)
+      doorStatus.textContent = doorText;
     if (!isResting(this.state, "human", this.elapsed)) {
       this.state = moveParticipant(
         this.state,
@@ -376,6 +476,7 @@ export class TagScene extends Phaser.Scene {
         { x, y },
         seconds,
         this.elapsed,
+        this.doorClosed,
       );
     }
     if (this.tagRequested && !controlsFocused) this.tag("human");
@@ -386,8 +487,31 @@ export class TagScene extends Phaser.Scene {
     for (const bot of bots) {
       const isFairy = this.state.fairyId === bot.id;
       if (isFairy && !botMayChase(this.state, bot.id, this.elapsed)) continue;
-      const goal = botGoal(this.state, bot, this.elapsed);
-      const waypoint = nextBotWaypoint(bot.position, goal);
+      let goal = botGoal(this.state, bot, this.elapsed, this.doorClosed);
+      const wall = tagWorld.doorways[0].start.x;
+      // The new fairy is not visibly identifiable while still resting.
+      const fairyPosition = isResting(
+        this.state,
+        this.state.fairyId,
+        this.elapsed,
+      )
+        ? undefined
+        : this.state.participants.find((p) => p.id === this.state.fairyId)
+            ?.position;
+      if (
+        !isFairy &&
+        this.door.kind === "open" &&
+        fairyPosition &&
+        this.nearDoor(bot.position) &&
+        (bot.position.x - wall) * (fairyPosition.x - wall) < 0 &&
+        hasLineOfSight(bot.position, fairyPosition, tagSightBlockers)
+      )
+        this.toggleDoor();
+      if (this.doorClosed && (bot.position.x - wall) * (goal.x - wall) < 0) {
+        if (this.nearDoor(bot.position)) this.toggleDoor();
+        else goal = { x: wall + (bot.position.x < wall ? -25 : 25), y: 305 };
+      }
+      const waypoint = nextBotWaypoint(bot.position, goal, this.doorClosed);
       if (waypoint) {
         const dx = waypoint.x - bot.position.x;
         const dy = waypoint.y - bot.position.y;
@@ -399,6 +523,7 @@ export class TagScene extends Phaser.Scene {
             { x: dx / distance, y: dy / distance },
             Math.min(seconds, distance / 165),
             this.elapsed,
+            this.doorClosed,
           );
       }
       if (isFairy) this.tag(bot.id);
@@ -422,7 +547,12 @@ export class TagScene extends Phaser.Scene {
       this.effectAt &&
       this.effectTarget &&
       human &&
-      magicVisible(human.position, this.effectAt, this.effectTarget)
+      magicVisible(
+        human.position,
+        this.effectAt,
+        this.effectTarget,
+        this.doorClosed,
+      )
     ) {
       this.effect
         .setPosition(this.effectAt.x, this.effectAt.y)
@@ -476,7 +606,7 @@ export class TagScene extends Phaser.Scene {
       const polygon = visibilityPolygon(
         viewer.position,
         viewport,
-        tagSightBlockers,
+        this.doorClosed ? closedTagSightBlockers : tagSightBlockers,
       );
       this.fogImage.setPosition(viewX, tagBounds.y);
       this.fogSource.clearRect(0, 0, viewport.width, viewport.height);
@@ -517,14 +647,19 @@ export class TagScene extends Phaser.Scene {
         castElapsed < 1;
       const visibleCast =
         casting &&
-        magicVisible(viewer.position, this.effectAt, this.effectTarget);
+        magicVisible(
+          viewer.position,
+          this.effectAt,
+          this.effectTarget,
+          this.doorClosed,
+        );
       const fairy =
         participant.id ===
         (casting ? this.effectActor : resting ? undefined : this.state.fairyId);
       const sprite = this.sprites.get(participant.id);
       const label = this.labels.get(participant.id);
       if (!sprite || !label) continue;
-      const visible = participantVisible(viewer, participant);
+      const visible = participantVisible(viewer, participant, this.doorClosed);
       sprite.setVisible(visible);
       label.setVisible(visible);
       const previous = this.previousPositions.get(participant.id);
@@ -603,7 +738,13 @@ export class TagScene extends Phaser.Scene {
         viewer,
         this.elapsed,
         castInProgress &&
-          magicVisible(viewer.position, this.effectAt, this.effectTarget),
+          magicVisible(
+            viewer.position,
+            this.effectAt,
+            this.effectTarget,
+            this.doorClosed,
+          ),
+        this.doorClosed,
       );
       if (this.status.textContent !== message)
         this.status.textContent = message;
@@ -614,7 +755,7 @@ export class TagScene extends Phaser.Scene {
         const appearance = characters.find(
           (c) => c.id === this.appearances.get(p.id),
         );
-        return `${p.id === "human" ? "You" : p.id} (${appearance?.label ?? "Child"})${participantRoleSuffix(this.state, viewer, p, this.elapsed, castInProgress ? this.effectActor : undefined)}`;
+        return `${p.id === "human" ? "You" : p.id} (${appearance?.label ?? "Child"})${participantRoleSuffix(this.state, viewer, p, this.elapsed, castInProgress ? this.effectActor : undefined, this.doorClosed)}`;
       });
       if (
         Array.from(list.children, (child) => child.textContent).join("|") !==

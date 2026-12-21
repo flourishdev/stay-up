@@ -33,9 +33,22 @@ export const tagBounds = {
   height: room.height,
 };
 export const tagSightBlockers = mapSightBlockers(tagWorld);
+export const closedTagWorld: MultiRoomMap = {
+  ...tagWorld,
+  doorways: tagWorld.doorways.map((door) => ({ ...door, state: "closed" })),
+};
+export const closedTagSightBlockers = mapSightBlockers(closedTagWorld);
 const wallBlockers = mapSightBlockers({ ...tagWorld, sightBlockers: [] });
+const closedWallBlockers = mapSightBlockers({
+  ...closedTagWorld,
+  sightBlockers: [],
+});
 const solids: readonly Rectangle[] = [
   ...wallBlockers,
+  ...tagWorld.movementObstacles,
+];
+const closedSolids: readonly Rectangle[] = [
+  ...closedWallBlockers,
   ...tagWorld.movementObstacles,
 ];
 const speed = 165;
@@ -45,6 +58,7 @@ export function moveInTagWorld(
   position: Point,
   direction: Point,
   seconds: number,
+  closed = false,
 ): Point {
   const distance =
     (speed * seconds) / Math.max(1, Math.hypot(direction.x, direction.y));
@@ -58,7 +72,7 @@ export function moveInTagWorld(
       tagBounds[axis] + childRadius,
       Math.min(tagBounds[axis] + tagBounds[size] - childRadius, start + delta),
     );
-    for (const obstacle of solids) {
+    for (const obstacle of closed ? closedSolids : solids) {
       if (
         point[across] <= obstacle[across] - childRadius ||
         point[across] >= obstacle[across] + obstacle[acrossSize] + childRadius
@@ -73,5 +87,18 @@ export function moveInTagWorld(
   };
   const x = moveAxis(position, direction.x * distance, "x");
   const y = moveAxis({ x, y: position.y }, direction.y * distance, "y");
+  // A participant caught within the closed door's collision margin can leave
+  // on their assigned side but cannot cross the wall while doing so.
+  const door = tagWorld.doorways[0];
+  const wall = door.start.x;
+  if (closed && Math.abs(position.x - wall) < childRadius) {
+    return {
+      x:
+        position.x < wall
+          ? Math.min(x, wall - 0.0001)
+          : Math.max(x, wall + 0.0001),
+      y,
+    };
+  }
   return { x, y };
 }

@@ -30,7 +30,9 @@ original Phaser-drawn character.
 To try the local fairy-tag prototype, choose **Play fairy tag** below the
 bedroom or append `?mode=tag`. Select a character and one to three computer
 players, then use **Start / restart** to apply the selections. Move with WASD or arrow keys;
-when you are the fairy, press Space near another participant to tag them.
+when you are the fairy, press Space near another participant to tag them. Press
+F near the doorway to open or close it; bots can open it for a route or close
+it when a visible fairy is on the other side.
 After using the setup controls, click the game canvas or move focus away from
 the controls to return keyboard input to the game.
 After a tag, the tagged player rests for two seconds before becoming the
@@ -45,11 +47,13 @@ child and patrols when it sees no target. Hidden characters and their labels
 are not drawn; hidden role and rest details are omitted from the player list.
 This is a local prototype; it does not provide multiplayer information security.
 
-Fairy tag now uses a temporary two-room layout with a fixed-open doorway. The
-camera follows the human player; both people and bots can cross the doorway.
-Walls block movement and sight. This layout is not the final house, and door
-interaction and multiplayer are not yet implemented. The separate bedroom
-playground remains single-room.
+Fairy tag uses a temporary two-room layout with a doorway that starts open.
+Opening and closing take one second and cannot be reversed mid-transition.
+The temporary door marker swings to show the transition.
+The doorway allows movement, sight and wand actions until fully closed, and
+becomes unobstructed as soon as it starts opening. The camera follows the human
+player. This is not the final house, and multiplayer is not yet implemented.
+The separate bedroom playground remains single-room.
 
 ## Local checks
 
