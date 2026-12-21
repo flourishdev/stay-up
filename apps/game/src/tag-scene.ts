@@ -12,9 +12,9 @@ import {
 import { furniture, type Point } from "./bedroom";
 import { nextBotWaypoint } from "./bot-navigation";
 import { botGoal } from "./bot-awareness";
-import { optionBWalkFrame } from "./option-b-animation";
 import { lieDownFrame } from "./lie-down-animation";
-import { fairyWingFrame, kidWalkFrame } from "./experimental-animation";
+import { kidSheetFrame } from "./kid-sheet";
+import { fairySheetFrame } from "./fairy-sheet";
 
 import {
   characterAssignments,
@@ -73,6 +73,20 @@ export class TagScene extends Phaser.Scene {
 
   preload() {
     this.load.image("moonlit-bedroom", "./art/moonlit-bedroom.jpg");
+    this.load.spritesheet("fairy-new-sheet", "./art/fairy-new-sheet.png", {
+      frameWidth: 128,
+      frameHeight: 128,
+    });
+    for (const character of characters) {
+      this.load.spritesheet(
+        `${character.id}-new-sheet`,
+        `./art/${character.id}-new-sheet.png`,
+        {
+          frameWidth: 128,
+          frameHeight: 128,
+        },
+      );
+    }
     for (const key of Object.keys(furniture))
       this.load.image(key, `./art/${key}.png`);
     this.load.image("tag-child", "./art/option-b-idle.png");
@@ -391,7 +405,10 @@ export class TagScene extends Phaser.Scene {
     }
     this.effectTime = Math.max(0, this.effectEndsAt - this.elapsed);
     this.effect.clear();
-    if (this.effectTime > 0) {
+    if (
+      this.effectTime > 0 ||
+      (this.effectEndsAt > 0 && this.elapsed < this.effectEndsAt + 0.45)
+    ) {
       this.effectAt = this.state.participants.find(
         (p) => p.id === this.effectActor,
       )?.position;
@@ -434,6 +451,8 @@ export class TagScene extends Phaser.Scene {
   private renderParticipants(seconds: number) {
     const viewer = this.state.participants.find((p) => p.id === "human");
     if (!viewer) return;
+    const castInProgress =
+      this.effectEndsAt > 0 && this.elapsed < this.effectEndsAt + 0.45;
     const viewX = Math.max(
       tagBounds.x,
       Math.min(
@@ -490,13 +509,18 @@ export class TagScene extends Phaser.Scene {
       // Keep the actor in fairy form while the wand-and-dust action is visible.
       const resting = isResting(this.state, participant.id, this.elapsed);
       const restProgress = 2 - (this.state.tagAvailableAt - this.elapsed);
+      const castElapsed = this.elapsed - (this.effectEndsAt - 0.55);
+      const casting =
+        this.effectEndsAt > 0 &&
+        participant.id === this.effectActor &&
+        castElapsed >= 0 &&
+        castElapsed < 1;
+      const visibleCast =
+        casting &&
+        magicVisible(viewer.position, this.effectAt, this.effectTarget);
       const fairy =
         participant.id ===
-        (this.effectTime > 0
-          ? this.effectActor
-          : resting
-            ? undefined
-            : this.state.fairyId);
+        (casting ? this.effectActor : resting ? undefined : this.state.fairyId);
       const sprite = this.sprites.get(participant.id);
       const label = this.labels.get(participant.id);
       if (!sprite || !label) continue;
@@ -513,19 +537,31 @@ export class TagScene extends Phaser.Scene {
       this.walkTimes.set(participant.id, walkTime);
       this.previousPositions.set(participant.id, { ...participant.position });
       if (dx !== 0) this.directions.set(participant.id, Math.sign(dx));
-      const frame = optionBWalkFrame(moving, walkTime);
       const appearance = characters.find(
         (item) => item.id === this.appearances.get(participant.id),
       );
       if (!appearance) continue;
-      const [, idleTop, , idleBottom] = appearance.boxes[0];
-      const scale = 84 / (idleBottom - idleTop + 7);
       const flip = (this.directions.get(participant.id) ?? 1) < 0;
       if (resting && restProgress >= 1.75) {
-        sprite.setTexture("tag-fairy").setOrigin(0.5, 1);
-        const scale = 84 / sprite.height;
+        sprite.setTexture("fairy-new-sheet", 0).setOrigin(0.5, 108 / 128);
+        const scale = 84 / 95;
         const rise = Math.min(1, Math.max(0, (restProgress - 1.75) / 0.25));
         sprite.setScale(scale, scale * (0.35 + 0.65 * rise)).setAngle(0);
+      } else if (!fairy) {
+        const state = resting ? "sleep" : moving ? "run" : "idle";
+        const animationTime = resting
+          ? restProgress
+          : moving
+            ? walkTime
+            : this.elapsed;
+        sprite
+          .setTexture(
+            `${appearance.id}-new-sheet`,
+            kidSheetFrame(state, animationTime),
+          )
+          .setOrigin(0.5, 120 / 128)
+          .setScale(84 / 113)
+          .setAngle(0);
       } else if (resting) {
         const [, sleepTop, , sleepBottom] = sleepBoxes[appearance.id][0];
         sprite
@@ -533,25 +569,18 @@ export class TagScene extends Phaser.Scene {
           .setOrigin(0.5, 1)
           .setScale(84 / (sleepBottom - sleepTop + 7))
           .setAngle(0);
-      } else if (!fairy && frame !== null) {
-        sprite
-          .setTexture(`kid-${appearance.id}`, kidWalkFrame(walkTime))
-          .setOrigin(0.5, 1)
-          .setScale(scale)
-          .setAngle(0);
       } else {
-        if (fairy)
-          sprite
-            .setTexture("fairy-flight", fairyWingFrame(this.elapsed))
-            .setOrigin(0.5, 1)
-            .setScale(84 / sprite.height)
-            .setAngle(0);
-        else
-          sprite
-            .setTexture(`kid-${appearance.id}`, 0)
-            .setOrigin(0.5, 1)
-            .setScale(scale)
-            .setAngle(0);
+        sprite
+          .setTexture(
+            "fairy-new-sheet",
+            fairySheetFrame(
+              visibleCast ? "cast" : moving ? "fly" : "idle",
+              visibleCast ? castElapsed : moving ? walkTime : this.elapsed,
+            ),
+          )
+          .setOrigin(0.5, 108 / 128)
+          .setScale(84 / 95)
+          .setAngle(0);
       }
       sprite
         .setFlipX(flip)
@@ -573,7 +602,7 @@ export class TagScene extends Phaser.Scene {
         this.state,
         viewer,
         this.elapsed,
-        this.effectTime > 0 &&
+        castInProgress &&
           magicVisible(viewer.position, this.effectAt, this.effectTarget),
       );
       if (this.status.textContent !== message)
@@ -585,7 +614,7 @@ export class TagScene extends Phaser.Scene {
         const appearance = characters.find(
           (c) => c.id === this.appearances.get(p.id),
         );
-        return `${p.id === "human" ? "You" : p.id} (${appearance?.label ?? "Child"})${participantRoleSuffix(this.state, viewer, p, this.elapsed, this.effectTime > 0 ? this.effectActor : undefined)}`;
+        return `${p.id === "human" ? "You" : p.id} (${appearance?.label ?? "Child"})${participantRoleSuffix(this.state, viewer, p, this.elapsed, castInProgress ? this.effectActor : undefined)}`;
       });
       if (
         Array.from(list.children, (child) => child.textContent).join("|") !==

@@ -85,6 +85,17 @@ test("hides unseen fairy status and magic until it returns to view", async ({
     page.evaluate(
       () => (window as unknown as { __magicFills: number }).__magicFills,
     );
+  const actorFrame = () =>
+    page.evaluate(() => {
+      const scene = (
+        window as unknown as {
+          __tagTestScene: {
+            sprites: Map<string, { frame: { name: string | number } }>;
+          };
+        }
+      ).__tagTestScene;
+      return Number(scene.sprites.get("bot-1")?.frame.name);
+    });
   const status = page.locator("#tag-status");
   const players = page.getByRole("list", { name: "Players" });
   const viewer = { x: 700, y: 240 };
@@ -95,6 +106,7 @@ test("hides unseen fairy status and magic until it returns to view", async ({
   await fixture(viewer, visibleActor, visibleTarget, true);
   await expect(status).toHaveText("Fairy magic in motion");
   expect(await count()).toBeGreaterThan(0);
+  expect(await actorFrame()).toBeGreaterThanOrEqual(16);
   await fixture(viewer, hiddenActor, hiddenTarget, true);
   const before = await count();
   await expect(status).toHaveText("The fairy is out of sight");
@@ -108,6 +120,7 @@ test("hides unseen fairy status and magic until it returns to view", async ({
   await expect(status).toHaveText("The fairy is out of sight");
   await page.clock.runFor(100);
   expect(await count()).toBe(beforePartial);
+  expect(await actorFrame()).toBeLessThan(16);
   // The converse also remains concealed when the target is visible.
   await fixture(viewer, hiddenActor, visibleTarget, true);
   const beforeHiddenActor = await count();
@@ -123,6 +136,21 @@ test("hides unseen fairy status and magic until it returns to view", async ({
 test("occluded children disappear and reappear around the wardrobe", async ({
   page,
 }) => {
+  // Capture the running scene only in this test, without a production debug API.
+  await page.route(
+    /\/src\/tag-scene\.ts(?:\?|$)|\/assets\/.*\.js(?:\?|$)/,
+    async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      const marker = "this.renderParticipants(0)";
+      const replacement =
+        "(globalThis.__tagTestScene=this,this.renderParticipants(0))";
+      await route.fulfill({
+        response,
+        body: body.replace(marker, replacement),
+      });
+    },
+  );
   await page.addInitScript(() => {
     const original = CanvasRenderingContext2D.prototype.drawImage;
     const counts: Record<string, number> = {};
@@ -145,8 +173,8 @@ test("occluded children disappear and reappear around the wardrobe", async ({
     ) {
       if (
         image instanceof HTMLImageElement &&
-        image.naturalWidth === 2172 &&
-        image.naturalHeight === 724
+        image.naturalWidth === 1024 &&
+        image.naturalHeight === 384
       ) {
         let key = signatures.get(image);
         if (!key) {
@@ -166,9 +194,33 @@ test("occluded children disappear and reappear around the wardrobe", async ({
   await page.getByRole("button", { name: "Start / restart" }).click();
   await page.locator("#game canvas").click();
   await page.clock.runFor(100);
+  const positionActors = async (viewer: { x: number; y: number }) => {
+    await page.evaluate((position) => {
+      const scene = (
+        window as unknown as {
+          __tagTestScene: {
+            state: {
+              participants: Array<{
+                id: string;
+                position: { x: number; y: number };
+              }>;
+            };
+            update: (time: number, delta: number) => void;
+          };
+        }
+      ).__tagTestScene;
+      const human = scene.state.participants.find((p) => p.id === "human");
+      const flower = scene.state.participants.find((p) => p.id === "bot-3");
+      if (!human || !flower) throw new Error("Missing test participants");
+      human.position = position;
+      flower.position = { x: 700, y: 240 };
+      scene.update(0, 0);
+    }, viewer);
+    await page.clock.runFor(50);
+  };
   const flower = await page.evaluate(async () => {
     const image = new Image();
-    image.src = "/art/kid-flower.png";
+    image.src = "/art/flower-new-sheet.png";
     await image.decode();
     return (
       window as unknown as {
@@ -183,25 +235,15 @@ test("occluded children disappear and reappear around the wardrobe", async ({
           .__spriteDrawCounts[key] ?? 0,
       flower,
     );
+  await positionActors({ x: 700, y: 300 });
   const before = await draws();
   await page.clock.runFor(100);
   expect(await draws()).toBeGreaterThan(before);
-  await page.keyboard.down("ArrowRight");
-  await page.clock.runFor(3300);
-  await page.keyboard.up("ArrowRight");
-  await page.keyboard.down("ArrowUp");
-  await page.clock.runFor(1050);
-  await page.keyboard.up("ArrowUp");
+  await positionActors({ x: 520, y: 240 });
   const hidden = await draws();
   await page.clock.runFor(100);
   expect(await draws()).toBe(hidden);
-  await page.keyboard.down("ArrowDown");
-  await page.clock.runFor(1050);
-  await page.keyboard.up("ArrowDown");
-  // Return the revealed character to the following camera's viewport.
-  await page.keyboard.down("ArrowLeft");
-  await page.clock.runFor(800);
-  await page.keyboard.up("ArrowLeft");
+  await positionActors({ x: 700, y: 300 });
   const restored = await draws();
   await page.clock.runFor(100);
   expect(await draws()).toBeGreaterThan(restored);
@@ -220,6 +262,13 @@ test("starts and restarts local fairy tag with the selected bot count", async ({
         ),
       ),
   );
+  for (const id of ["lavender", "rocket", "sunset", "flower", "teal"]) {
+    assets.push(
+      page.waitForResponse((response) =>
+        response.url().endsWith(`/art/${id}-new-sheet.png`),
+      ),
+    );
+  }
   for (const name of ["experimental-fairy-flight.png"]) {
     assets.push(
       page.waitForResponse((response) =>
@@ -227,6 +276,11 @@ test("starts and restarts local fairy tag with the selected bot count", async ({
       ),
     );
   }
+  assets.push(
+    page.waitForResponse((response) =>
+      response.url().endsWith("/art/fairy-new-sheet.png"),
+    ),
+  );
   await page.goto("/?mode=tag");
   expect((await Promise.all(assets)).every((response) => response.ok())).toBe(
     true,
@@ -280,13 +334,16 @@ test("a tag makes a bot rest before it becomes fairy and restart restores the se
   await expect(players).toContainText("bot-1");
   await expect(players).toContainText("Resting");
   await page.clock.runFor(600);
+  await expect(page.locator("#tag-status")).toHaveText("Fairy magic in motion");
+  await expect(players).toContainText("You (Lavender) — Fairy");
+  await page.clock.runFor(500);
   await expect(page.locator("#tag-status")).toContainText("bot-1 is resting");
-  await page.clock.runFor(1100);
+  await page.clock.runFor(600);
   await expect(page.locator("#tag-status")).toContainText("bot-1 is resting");
   await page.clock.runFor(300);
   await expect(page.locator("#tag-status")).toHaveText("Fairy magic in motion");
   await expect(players).toContainText("You (Lavender) — Resting");
-  await page.clock.runFor(600);
+  await page.clock.runFor(1100);
   await expect(page.locator("#tag-status")).toContainText("You are resting");
   await page.getByRole("button", { name: "Start / restart" }).click();
   await expect(page.locator("#tag-status")).toHaveText(
