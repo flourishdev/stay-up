@@ -18,4 +18,20 @@ describe("two-room tag geometry", () => {
       hasLineOfSight({ x: 700, y: 220 }, { x: 800, y: 220 }, tagSightBlockers),
     ).toBe(false);
   });
+  it("blocks sight and movement at second-room wardrobes while leaving nearby paths open", () => {
+    expect(
+      hasLineOfSight({ x: 930, y: 240 }, { x: 1100, y: 240 }, tagSightBlockers),
+    ).toBe(false);
+    expect(
+      hasLineOfSight({ x: 930, y: 300 }, { x: 1100, y: 300 }, tagSightBlockers),
+    ).toBe(true);
+    expect(moveInTagWorld({ x: 930, y: 240 }, { x: 1, y: 0 }, 2).x).toBe(951);
+    expect(
+      hasLineOfSight(
+        { x: 1220, y: 335 },
+        { x: 1390, y: 335 },
+        tagSightBlockers,
+      ),
+    ).toBe(false);
+  });
 });

@@ -1,5 +1,5 @@
-import { childRadius, furniture, type Point } from "./bedroom";
-import { moveInTagWorld, tagBounds } from "./tag-world";
+import { childRadius, type Point } from "./bedroom";
+import { moveInTagWorld, tagBounds, tagWorld } from "./tag-world";
 
 const step = 20;
 const minX = tagBounds.x + childRadius + 1;
@@ -8,7 +8,7 @@ const columns = Math.floor((tagBounds.width - 2 * childRadius - 2) / step) + 1;
 const rows = Math.floor((tagBounds.height - 2 * childRadius - 2) / step) + 1;
 
 function clear(point: Point): boolean {
-  return Object.values(furniture).every(
+  return tagWorld.movementObstacles.every(
     (box) =>
       point.x <= box.x - childRadius ||
       point.x >= box.x + box.width + childRadius ||
@@ -38,20 +38,45 @@ function reachable(from: Point, to: Point): boolean {
   return Math.abs(y.x - to.x) < 0.001 && Math.abs(y.y - to.y) < 0.001;
 }
 
+// The local tag map is static, so its walkable nodes and connections need
+// calculating only once rather than for every bot on every frame.
+const nodes = Array.from({ length: columns * rows }, (_, i) => node(i));
+const walkable = nodes.map(clear);
+const neighbours = nodes.map((point, index) => {
+  if (!walkable[index]) return [];
+  const col = index % columns;
+  const row = Math.floor(index / columns);
+  return [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ].flatMap(([dx, dy]) => {
+    const x = col + dx;
+    const y = row + dy;
+    if (x < 0 || x >= columns || y < 0 || y >= rows) return [];
+    const next = y * columns + x;
+    return walkable[next] && reachable(point, nodes[next]) ? [next] : [];
+  });
+});
+
 /** Find a deterministic waypoint around furniture; return null when no route exists. */
 export function nextBotWaypoint(from: Point, target: Point): Point | null {
   if (!clear(from) || !clear(target)) return null;
-  const all = Array.from({ length: columns * rows }, (_, i) => i).filter((i) =>
-    clear(node(i)),
-  );
-  const nearest = (point: Point) =>
-    all
-      .filter((i) => reachable(point, node(i)))
-      .sort(
-        (a, b) =>
-          Math.hypot(node(a).x - point.x, node(a).y - point.y) -
-            Math.hypot(node(b).x - point.x, node(b).y - point.y) || a - b,
-      )[0];
+  const nearest = (point: Point) => {
+    let best: number | undefined;
+    let bestDistance = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      if (!walkable[i]) continue;
+      const distance =
+        (nodes[i].x - point.x) ** 2 + (nodes[i].y - point.y) ** 2;
+      if (distance < bestDistance && reachable(point, nodes[i])) {
+        best = i;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  };
   const start = nearest(from);
   const end = nearest(target);
   if (start === undefined || end === undefined) return null;
@@ -59,23 +84,8 @@ export function nextBotWaypoint(from: Point, target: Point): Point | null {
   const previous = new Map<number, number | null>([[start, null]]);
   for (let at = 0; at < queue.length && !previous.has(end); at++) {
     const current = queue[at];
-    const col = current % columns;
-    const row = Math.floor(current / columns);
-    for (const [dx, dy] of [
-      [1, 0],
-      [0, 1],
-      [-1, 0],
-      [0, -1],
-    ]) {
-      const x = col + dx;
-      const y = row + dy;
-      if (x < 0 || x >= columns || y < 0 || y >= rows) continue;
-      const next = y * columns + x;
-      if (
-        !previous.has(next) &&
-        clear(node(next)) &&
-        reachable(node(current), node(next))
-      ) {
+    for (const next of neighbours[current]) {
+      if (!previous.has(next)) {
         previous.set(next, current);
         queue.push(next);
       }

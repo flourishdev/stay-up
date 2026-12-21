@@ -16,72 +16,141 @@ test("hides unseen fairy status and magic until it returns to view", async ({
       return Reflect.apply(fill, this, args);
     };
   });
+  // Capture the running scene in the test browser only; production assets stay unchanged.
+  await page.route(
+    /\/src\/tag-scene\.ts(?:\?|$)|\/assets\/.*\.js(?:\?|$)/,
+    async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      const marker = "this.renderParticipants(0)";
+      const replacement =
+        "(globalThis.__tagTestScene=this,this.renderParticipants(0))";
+      await route.fulfill({
+        response,
+        body: body.replace(marker, replacement),
+      });
+    },
+  );
   await page.clock.install();
   await page.goto("/?mode=tag");
   await page.clock.runFor(100);
   await expect(page.locator("#game-status")).toHaveText("Ready");
-  await page.locator("#game canvas").click();
-  await page.keyboard.down("ArrowLeft");
-  await page.clock.runFor(500);
-  await page.keyboard.up("ArrowLeft");
-  await page.keyboard.down("ArrowUp");
-  await page.clock.runFor(400);
-  await page.keyboard.up("ArrowUp");
-  await page.keyboard.press("Space");
-  await page.clock.runFor(100);
-  await expect(page.locator("#tag-status")).toHaveText("Fairy magic in motion");
-  const magicFills = () =>
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Boolean(
+          (window as unknown as { __tagTestScene?: object }).__tagTestScene,
+        ),
+      ),
+    )
+    .toBe(true);
+  const fixture = async (
+    viewer: { x: number; y: number },
+    actor: { x: number; y: number },
+    target: { x: number; y: number },
+    effect: boolean,
+  ) => {
+    await page.evaluate(
+      ({ viewer, actor, target, effect }) => {
+        const scene = (
+          window as unknown as {
+            __tagTestScene: {
+              state: unknown;
+              effectActor: string;
+              effectEndsAt: number;
+              sessionStartedAt: number;
+              update: (time: number, delta: number) => void;
+            };
+          }
+        ).__tagTestScene;
+        const now = (performance.now() - scene.sessionStartedAt) / 1000;
+        scene.state = {
+          participants: [
+            { id: "human", position: viewer },
+            { id: "bot-1", position: actor },
+            { id: "bot-2", position: target },
+          ],
+          fairyId: "bot-2",
+          tagAvailableAt: now + 2,
+        };
+        scene.effectActor = "bot-1";
+        scene.effectEndsAt = effect ? now + 0.55 : now;
+        scene.update(0, 0);
+      },
+      { viewer, actor, target, effect },
+    );
+    await page.clock.runFor(50);
+  };
+  const count = () =>
     page.evaluate(
       () => (window as unknown as { __magicFills: number }).__magicFills,
     );
-  expect(await magicFills()).toBeGreaterThan(0);
+  const actorFrame = () =>
+    page.evaluate(() => {
+      const scene = (
+        window as unknown as {
+          __tagTestScene: {
+            sprites: Map<string, { frame: { name: string | number } }>;
+          };
+        }
+      ).__tagTestScene;
+      return Number(scene.sprites.get("bot-1")?.frame.name);
+    });
   const status = page.locator("#tag-status");
   const players = page.getByRole("list", { name: "Players" });
-  let sawBot2Rest = false;
-  let sawBot2Fairy = false;
-  let hiddenMagicFills: number | undefined;
-  let sawBot1Fairy = false;
-  const observe = async () => {
-    await page.clock.runFor(50);
-    const message = await status.innerText();
-    if (message.includes("bot-2 is resting")) sawBot2Rest = true;
-    if (hiddenMagicFills === undefined) {
-      if (message === "bot-2 is the fairy") sawBot2Fairy = true;
-      if (sawBot2Fairy && message === "The fairy is out of sight") {
-        await expect(players).not.toContainText("Fairy");
-        hiddenMagicFills = await magicFills();
-      }
-    } else {
-      expect(await magicFills()).toBe(hiddenMagicFills);
-      if (message === "bot-1 is the fairy") {
-        sawBot1Fairy = true;
-        return;
-      }
-      expect(message).toBe("The fairy is out of sight");
-    }
-  };
-  for (const [key, duration] of [
-    ["ArrowDown", 450],
-    ["ArrowRight", 3800],
-    ["ArrowUp", 750],
-    ["ArrowRight", 600],
-    ["ArrowUp", 600],
-  ] as const) {
-    await page.keyboard.down(key);
-    for (let elapsed = 0; elapsed < duration; elapsed += 50) await observe();
-    await page.keyboard.up(key);
-  }
-  for (let i = 0; i < 200 && !sawBot1Fairy; i++) await observe();
-  expect(sawBot2Rest).toBe(true);
-  expect(sawBot2Fairy).toBe(true);
-  expect(hiddenMagicFills).toBeDefined();
-  expect(sawBot1Fairy).toBe(true);
-  await expect(players).toContainText("bot-1 (Rocket) — Fairy");
+  const viewer = { x: 700, y: 240 };
+  const hiddenActor = { x: 520, y: 240 };
+  const hiddenTarget = { x: 500, y: 240 };
+  const visibleActor = { x: 690, y: 200 };
+  const visibleTarget = { x: 710, y: 200 };
+  await fixture(viewer, visibleActor, visibleTarget, true);
+  await expect(status).toHaveText("Fairy magic in motion");
+  expect(await count()).toBeGreaterThan(0);
+  expect(await actorFrame()).toBeGreaterThanOrEqual(16);
+  await fixture(viewer, hiddenActor, hiddenTarget, true);
+  const before = await count();
+  await expect(status).toHaveText("The fairy is out of sight");
+  await expect(players).not.toContainText("Fairy");
+  await expect(players).not.toContainText("Resting");
+  await page.clock.runFor(100);
+  expect(await count()).toBe(before);
+  // A visible actor must not leak an effect whose target remains hidden.
+  await fixture(viewer, visibleActor, hiddenTarget, true);
+  const beforePartial = await count();
+  await expect(status).toHaveText("The fairy is out of sight");
+  await page.clock.runFor(100);
+  expect(await count()).toBe(beforePartial);
+  expect(await actorFrame()).toBeLessThan(16);
+  // The converse also remains concealed when the target is visible.
+  await fixture(viewer, hiddenActor, visibleTarget, true);
+  const beforeHiddenActor = await count();
+  await page.clock.runFor(100);
+  expect(await count()).toBe(beforeHiddenActor);
+  await fixture(viewer, visibleActor, visibleTarget, true);
+  const beforeRestore = await count();
+  await expect(status).toHaveText("Fairy magic in motion");
+  await page.clock.runFor(100);
+  expect(await count()).toBeGreaterThan(beforeRestore);
 });
 
 test("occluded children disappear and reappear around the wardrobe", async ({
   page,
 }) => {
+  // Capture the running scene only in this test, without a production debug API.
+  await page.route(
+    /\/src\/tag-scene\.ts(?:\?|$)|\/assets\/.*\.js(?:\?|$)/,
+    async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      const marker = "this.renderParticipants(0)";
+      const replacement =
+        "(globalThis.__tagTestScene=this,this.renderParticipants(0))";
+      await route.fulfill({
+        response,
+        body: body.replace(marker, replacement),
+      });
+    },
+  );
   await page.addInitScript(() => {
     const original = CanvasRenderingContext2D.prototype.drawImage;
     const counts: Record<string, number> = {};
@@ -104,8 +173,8 @@ test("occluded children disappear and reappear around the wardrobe", async ({
     ) {
       if (
         image instanceof HTMLImageElement &&
-        image.naturalWidth === 2172 &&
-        image.naturalHeight === 724
+        image.naturalWidth === 1024 &&
+        image.naturalHeight === 384
       ) {
         let key = signatures.get(image);
         if (!key) {
@@ -125,9 +194,33 @@ test("occluded children disappear and reappear around the wardrobe", async ({
   await page.getByRole("button", { name: "Start / restart" }).click();
   await page.locator("#game canvas").click();
   await page.clock.runFor(100);
+  const positionActors = async (viewer: { x: number; y: number }) => {
+    await page.evaluate((position) => {
+      const scene = (
+        window as unknown as {
+          __tagTestScene: {
+            state: {
+              participants: Array<{
+                id: string;
+                position: { x: number; y: number };
+              }>;
+            };
+            update: (time: number, delta: number) => void;
+          };
+        }
+      ).__tagTestScene;
+      const human = scene.state.participants.find((p) => p.id === "human");
+      const flower = scene.state.participants.find((p) => p.id === "bot-3");
+      if (!human || !flower) throw new Error("Missing test participants");
+      human.position = position;
+      flower.position = { x: 700, y: 240 };
+      scene.update(0, 0);
+    }, viewer);
+    await page.clock.runFor(50);
+  };
   const flower = await page.evaluate(async () => {
     const image = new Image();
-    image.src = "/art/kid-flower.png";
+    image.src = "/art/flower-new-sheet.png";
     await image.decode();
     return (
       window as unknown as {
@@ -142,25 +235,15 @@ test("occluded children disappear and reappear around the wardrobe", async ({
           .__spriteDrawCounts[key] ?? 0,
       flower,
     );
+  await positionActors({ x: 700, y: 300 });
   const before = await draws();
   await page.clock.runFor(100);
   expect(await draws()).toBeGreaterThan(before);
-  await page.keyboard.down("ArrowRight");
-  await page.clock.runFor(3300);
-  await page.keyboard.up("ArrowRight");
-  await page.keyboard.down("ArrowUp");
-  await page.clock.runFor(1050);
-  await page.keyboard.up("ArrowUp");
+  await positionActors({ x: 520, y: 240 });
   const hidden = await draws();
   await page.clock.runFor(100);
   expect(await draws()).toBe(hidden);
-  await page.keyboard.down("ArrowDown");
-  await page.clock.runFor(1050);
-  await page.keyboard.up("ArrowDown");
-  // Return the revealed character to the following camera's viewport.
-  await page.keyboard.down("ArrowLeft");
-  await page.clock.runFor(800);
-  await page.keyboard.up("ArrowLeft");
+  await positionActors({ x: 700, y: 300 });
   const restored = await draws();
   await page.clock.runFor(100);
   expect(await draws()).toBeGreaterThan(restored);
@@ -179,6 +262,13 @@ test("starts and restarts local fairy tag with the selected bot count", async ({
         ),
       ),
   );
+  for (const id of ["lavender", "rocket", "sunset", "flower", "teal"]) {
+    assets.push(
+      page.waitForResponse((response) =>
+        response.url().endsWith(`/art/${id}-new-sheet.png`),
+      ),
+    );
+  }
   for (const name of ["experimental-fairy-flight.png"]) {
     assets.push(
       page.waitForResponse((response) =>
@@ -186,6 +276,11 @@ test("starts and restarts local fairy tag with the selected bot count", async ({
       ),
     );
   }
+  assets.push(
+    page.waitForResponse((response) =>
+      response.url().endsWith("/art/fairy-new-sheet.png"),
+    ),
+  );
   await page.goto("/?mode=tag");
   expect((await Promise.all(assets)).every((response) => response.ok())).toBe(
     true,
@@ -239,13 +334,16 @@ test("a tag makes a bot rest before it becomes fairy and restart restores the se
   await expect(players).toContainText("bot-1");
   await expect(players).toContainText("Resting");
   await page.clock.runFor(600);
+  await expect(page.locator("#tag-status")).toHaveText("Fairy magic in motion");
+  await expect(players).toContainText("You (Lavender) — Fairy");
+  await page.clock.runFor(500);
   await expect(page.locator("#tag-status")).toContainText("bot-1 is resting");
-  await page.clock.runFor(1100);
+  await page.clock.runFor(600);
   await expect(page.locator("#tag-status")).toContainText("bot-1 is resting");
   await page.clock.runFor(300);
   await expect(page.locator("#tag-status")).toHaveText("Fairy magic in motion");
   await expect(players).toContainText("You (Lavender) — Resting");
-  await page.clock.runFor(600);
+  await page.clock.runFor(1100);
   await expect(page.locator("#tag-status")).toContainText("You are resting");
   await page.getByRole("button", { name: "Start / restart" }).click();
   await expect(page.locator("#tag-status")).toHaveText(
