@@ -1,0 +1,22 @@
+# Multiplayer design
+
+## Context
+
+[Evidence and limits](../../../docs/offline-doors-and-m3-plan.md). The temporary Chromium harness used text views, not Phaser. It is not a production dependency or reproducible CI fixture. M3 consumes the [house contract](../add-korben-house/design.md).
+
+## Goals / Non-Goals
+
+One local Node process, in-memory private rooms, browser clients and server bots. No infrastructure provisioning, persistence, account system, public search or networked magic. M4 must extend authorization to wand, dust, sleep, cooldowns and role transitions before adding those messages.
+
+## Decisions
+
+1. **Architecture gate.** Compare pinned Colyseus with explicit projections versus Node plus ws under identical house inputs and tests. Do not assume automatic replication protects secrets. Compare admission, lifecycle code, reconnect safety, dependencies/licenses, bytes, CPU, memory and complexity. Reject either on disclosure or authority failures. Prefer Colyseus if lifecycle savings remain meaningful without unacceptable overhead; otherwise prefer ws. Record owner decision, runtime compatibility, intended deployment/cost and rollback before permanent dependencies.
+2. **Boundaries.** Proposed shared strict TypeScript package owns map/version, movement, doors, perception and bot intentions. Browser owns input, camera and presentation; server owns seats, simulation, timers, bots, host and visibility. No server state types serialized wholesale. Version handshake rejects incompatible clients before joining. Keep offline entry points independent.
+3. **Lifecycle proposal.** Create a nonlisted lobby with an unambiguous random code checked for collisions. Admit by code alone into a new seat; never grant control by code. Allow staging below four, host sets bots to reach 4–8; reject overfill rather than evicting seats. Count reservations atomically. Issue unique seat IDs and independent random single-use resume secrets, scoped to room and seat, kept in session memory for connection loss; no promise across reload. Rotate on successful reclaim and reject competing sessions. Explicit leave frees immediately. Drop clears movement and queued commands; reserve for 60 seconds. Transfer immediately to longest continuously connected human, tie by server join sequence. Rejoin goes to back of succession. With no humans online, suspend bots and reserve the room for 60 seconds after last drop; first valid return becomes host. Expire each seat once, dispose empty rooms and timers even with bots. Confirm admission during suspension and explicit last leave before implementation.
+4. **Protocol.** Client commands: create, join, resume, leave, set bot count, sequenced bounded movement axes and one-shot portal intent. Bind connection to seat, never accept client positions, clock, role or host claims. Validate exact schema, finite values, size, sequence, reach, membership, origin and rate before mutation. Limit code attempts and open connections, neutralize stale input and bound queues. Require HTTPS/WSS outside local development. No credentials in URLs, telemetry or logs.
+5. **Delivery.** Start with 30 fixed steps/s using elapsed time and capped catch-up, 20 replacement views/s. Process inputs deterministically, resolve doors and occupants, then movement, then per-viewer visibility. Send tick, acknowledged input, self permissions, permitted environment and visible actors only. Avoid global rosters, actor attribution on hidden doors and hidden counts. Recheck queued events at dispatch. On loss remove sprites, labels, effects and interpolation history; on reconnect reset stream and send fresh view, never replay cached world. Measure before adding prediction.
+6. **Verification.** Use fake-clock lifecycle tests plus real sockets and independent browser contexts. Inspect decoded messages against allowlists, not just pixel output or ID substrings. Compare two, four and eight seats on identical recorded routes, with latency and interruption. Record actual ticks, delivery rate, p50/p95 input-to-visible latency, payload per recipient, handler time, CPU, memory and client frame times. Agree budgets from baseline before signoff.
+
+## Risks / Trade-offs
+
+Full views cost more bandwidth but make removal and reconnect easier to audit. Temporary framework credentials and logging defaults require focused review. In-memory rooms do not survive restart; communicate loss and return to lobby. Disable network entry and stop the service to roll back without changing offline play.

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "washer-dryer",
+    "x": 196,
+    "y": 3150
+  },
+  {
+    "id": "space-bed",
+    "x": 2703,
+    "y": 1533
+  },
+  {
+    "id": "woodland-bed",
+    "x": 2817,
+    "y": 2517
+  },
+  {
+    "id": "bathtub",
+    "x": 3610,
+    "y": 2376
+  },
+  {
+    "id": "parents-bed",
+    "x": 3128,
+    "y": 3602
+  },
+  {
+    "id": "desk",
+    "x": 1925,
+    "y": 313
+  },
+  {
+    "id": "sofa",
+    "x": 988,
+    "y": 461
+  },
+  {
+    "id": "meeting-table",
+    "x": 1594,
+    "y": 2548
+  },
+  {
+    "id": "bookcase",
+    "x": 2276,
+    "y": 408
+  },
+  {
+    "id": "toy-chest",
+    "x": 1707,
+    "y": 3457
+  },
+  {
+    "id": "blanket-fort",
+    "x": 1156,
+    "y": 3340
+  },
+  {
+    "id": "refrigerator",
+    "x": 1351,
+    "y": 2388
+  },
+  {
+    "id": "coffee-table",
+    "x": 988,
+    "y": 735
+  },
+  {
+    "id": "hamper",
+    "x": 207,
+    "y": 3510
+  },
+  {
+    "id": "star-wardrobe",
+    "x": 2847,
+    "y": 1820
+  },
+  {
+    "id": "leaf-wardrobe",
+    "x": 2677,
+    "y": 2802
+  },
+  {
+    "id": "walnut-wardrobe",
+    "x": 3469,
+    "y": 3800
+  },
+  {
+    "id": "arcade-rocket",
+    "x": 1182,
+    "y": 4152
+  },
+  {
+    "id": "arcade-racing",
+    "x": 1328,
+    "y": 4152
+  },
+  {
+    "id": "arcade-cherry",
+    "x": 1474,
+    "y": 4152
+  },
+  {
+    "id": "toiletries",
+    "x": 3736,
+    "y": 2639
+  },
+  {
+    "id": "privacy-screen",
+    "x": 3121,
+    "y": 3904
+  },
+  {
+    "id": "puppet-theater",
+    "x": 852,
+    "y": 3317
+  },
+  {
+    "id": "rubber-plant",
+    "x": 1263,
+    "y": 837
+  }
+]

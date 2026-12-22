@@ -110,3 +110,9 @@ See the [contributor guide](./CONTRIBUTING.md) for the OpenSpec workflow and
 review requirements.
 
 Report vulnerabilities privately using the [security policy](./SECURITY.md).
+
+# Korben house exploration preview
+
+After starting the game, open `?mode=house` or use **Explore the house** from the playground. Move with WASD or arrow keys, press F near a doorway, and press Space to tag a visible child when you are the fairy. This early house tag preview supports one to four computer players, line-of-sight fog and layered furniture; child bots run away when they see the fairy. The established two-room game remains available separately.
+
+To regenerate house preview artwork on Windows, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-house-preview.ps1` from the repository root. The script reads the supplied v3 source package and writes background tiles and sized prop images without running the source package's scripts.
