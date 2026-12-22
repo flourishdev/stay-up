@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
+    "build": "node ../../scripts/clear-hosting-config.mjs && tsc --noEmit && vite build",
+    "build:internet": "node ../../scripts/clear-hosting-config.mjs && tsc --noEmit && vite build --mode internet-playtest",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -69,3 +69,52 @@ describe("private LAN network configuration", () => {
     },
   );
 });
+
+describe("internet network configuration", () => {
+  const valid = {
+    STAYUP_NETWORK_MODE: "internet",
+    PORT: "8080",
+    STAYUP_FRONTEND_ORIGIN: "https://stayup.flourishdev.com",
+    STAYUP_BACKEND_HOST: "rooms-123.us-central1.run.app",
+  };
+
+  it("binds publicly only with exact approved boundaries", () => {
+    expect(roomNetworkConfig(valid, [])).toEqual({
+      bindAddress: "0.0.0.0",
+      port: 8080,
+      origins: [valid.STAYUP_FRONTEND_ORIGIN],
+      hosts: [valid.STAYUP_BACKEND_HOST],
+      lan: false,
+      internet: true,
+      idleMs: 900000,
+      maxRooms: 1,
+    });
+  });
+
+  it.each([
+    { PORT: undefined },
+    { PORT: "0" },
+    { PORT: "65536" },
+    { STAYUP_FRONTEND_ORIGIN: undefined },
+    { STAYUP_FRONTEND_ORIGIN: "null" },
+    { STAYUP_FRONTEND_ORIGIN: "http://stayup.flourishdev.com" },
+    { STAYUP_FRONTEND_ORIGIN: "https://stayup.flourishdev.com/" },
+    { STAYUP_FRONTEND_ORIGIN: "https://user:password@stayup.flourishdev.com" },
+    { STAYUP_BACKEND_HOST: undefined },
+    { STAYUP_BACKEND_HOST: "*.run.app" },
+    { STAYUP_BACKEND_HOST: "rooms.run.app.evil.test" },
+    { STAYUP_BACKEND_HOST: "https://rooms.run.app" },
+    { STAYUP_BACKEND_HOST: "rooms.run.app:443" },
+    { STAYUP_LAN_IP: "192.168.1.42" },
+    { STAYUP_IDLE_TIMEOUT_MS: "59999" },
+    { STAYUP_IDLE_TIMEOUT_MS: "invalid" },
+  ])("fails closed for invalid or conflicting settings %#", (changes) => {
+    expect(() => roomNetworkConfig({ ...valid, ...changes }, [])).toThrow();
+  });
+
+  it("rejects an unrecognized explicit mode", () => {
+    expect(() =>
+      roomNetworkConfig({ STAYUP_NETWORK_MODE: "Internet" }, []),
+    ).toThrow();
+  });
+});

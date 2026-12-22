@@ -1,10 +1,27 @@
 import { it, expect } from "vitest";
 import {
   Admission,
+  InternetAdmission,
   allocateCode,
   compatible,
 } from "../apps/server/src/admission";
 import { version } from "../packages/shared/room";
+it("isolates operation bursts without trusting caller-controlled identity", () => {
+  const origin = "https://stayup.flourishdev.com";
+  const gate = new InternetAdmission([origin]);
+  for (let i = 0; i < 8; i++)
+    expect(gate.allow(origin, 10, 0, "create")).toBe(true);
+  expect(gate.allow(origin, 10, 0, "create")).toBe(false);
+  for (let i = 0; i < 16; i++)
+    expect(gate.allow(origin, 10, 0, "join")).toBe(true);
+  expect(gate.allow(origin, 0, 0, "preflight")).toBe(false);
+  for (let i = 0; i < 16; i++)
+    expect(gate.allow(origin, 10, 0, "reconnect")).toBe(true);
+  expect(gate.allow(origin, 10, 0, "reconnect")).toBe(false);
+  expect(gate.allow(origin, 10, 10000, "create")).toBe(true);
+  expect(gate.allow("https://attacker.invalid", 10, 10000, "join")).toBe(false);
+  expect(gate.allow(origin, 1025, 10000, "join")).toBe(false);
+});
 it("reserves unique invitations even when the first random draw collides", () => {
   const used = new Set(["AAAAAA"]);
   let i = 0;
