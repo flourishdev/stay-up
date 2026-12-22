@@ -3,6 +3,7 @@ import { version, type View } from "../../../packages/shared/room";
 import { renderer } from "./room-render";
 import { characters } from "./characters";
 import { roomEndpoint } from "./room-endpoint";
+import { reconnectDelay } from "./reconnect-delay";
 
 const main = document.querySelector("main")!;
 main.innerHTML = `<header><h1>Stay Up<span>!</span> · Private rooms</h1><span id="meter"></span></header>
@@ -16,6 +17,7 @@ main.innerHTML = `<header><h1>Stay Up<span>!</span> · Private rooms</h1><span i
 <label>Character <select id="character" disabled></select></label>
 <button type="button" id="mode" hidden>Start fairy tag</button>
 <p id="tag-status" aria-live="polite"></p>
+<p id="idle-status" aria-live="polite"></p>
 <div id="game"><canvas style="width:100%;display:block" width="800" height="510" tabindex="0" aria-label="Shared house"></canvas></div>
 <p>Move with WASD or arrows · F opens or closes a nearby door · Space tags when you are the fairy. After choosing a character, Tab to the shared house to move.</p></section>`;
 const form = main.querySelector("form")!,
@@ -28,6 +30,7 @@ const form = main.querySelector("form")!,
   host = main.querySelector<HTMLElement>("#host")!,
   modeButton = main.querySelector<HTMLButtonElement>("#mode")!,
   tagStatus = main.querySelector<HTMLElement>("#tag-status")!,
+  idleStatus = main.querySelector<HTMLElement>("#idle-status")!,
   invite = main.querySelector<HTMLAnchorElement>("#invite")!;
 for (let i = 0; i < 8; i++) bots.add(new Option(String(i), String(i)));
 for (const choice of characters)
@@ -62,6 +65,7 @@ function clear() {
   character.disabled = true;
   pendingAppearance = undefined;
   tagStatus.textContent = "";
+  idleStatus.textContent = "";
   mode = "free";
 }
 function end(message: string) {
@@ -95,14 +99,22 @@ async function reclaim(old: Room) {
     if (room === old) end("Reconnect expired. Join again.");
   }, 60000);
   try {
-    const until = performance.now() + 60000;
-    while (room === old && performance.now() < until) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+    const until = Date.now() + 60000;
+    let attempt = 0;
+    while (room === old && Date.now() < until) {
+      await new Promise((resolve) =>
+        setTimeout(
+          resolve,
+          Math.min(reconnectDelay(attempt++), until - Date.now()),
+        ),
+      );
       if (room !== old) return;
+      if (Date.now() >= until) break;
       try {
         const fresh = await client.reconnect(old.reconnectionToken);
-        if (room !== old) {
+        if (room !== old || Date.now() >= until) {
           void fresh.leave();
+          if (room === old) end("Reconnect expired. Join again.");
           return;
         }
         attach(fresh);
@@ -170,6 +182,20 @@ function attach(r: Room) {
         pendingAppearance !== undefined
           ? "Character unavailable. Please choose another."
           : "Action unavailable right now.";
+  });
+  r.onMessage("idle-warning", () => {
+    if (room === r)
+      idleStatus.textContent =
+        "This room will close soon due to inactivity. Move or take an action to keep playing.";
+  });
+  r.onMessage("idle-active", () => {
+    if (room === r) idleStatus.textContent = "";
+  });
+  r.onMessage("idle-expired", () => {
+    if (room === r)
+      end(
+        "Room closed due to inactivity. Create or join a room to play again.",
+      );
   });
   r.onDrop(() => {
     if (room === r) {
