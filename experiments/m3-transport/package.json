@@ -1,0 +1,18 @@
+{
+  "name": "stay-up-m3-transport-evaluation",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-only transport comparison; not production code.",
+  "scripts": {
+    "test": "node compare.mjs",
+    "playtest": "node playtest-server.mjs"
+  },
+  "dependencies": {
+    "@colyseus/core": "0.18.30",
+    "@colyseus/schema": "5.0.53",
+    "@colyseus/sdk": "0.18.10",
+    "@colyseus/ws-transport": "0.18.5",
+    "ws": "8.23.4"
+  }
+}

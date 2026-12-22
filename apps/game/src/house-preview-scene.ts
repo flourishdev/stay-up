@@ -1,18 +1,20 @@
 import Phaser from "phaser";
-import { advanceDoor, doorOpenFraction } from "./door-transitions";
 import {
-  houseDoors,
+  advanceDoor,
+  doorOpenFraction,
   initialHouseDoorStates,
   nearbyHouseDoor,
   toggleHouseDoor,
-  type HouseDoorStates,
-} from "./house-doors";
-import { houseGeometry, validateHouseGeometry } from "./house-geometry";
-import {
   houseMovementSolids,
   moveInHouse,
   resolveClosingHouseDoor,
-} from "./house-movement";
+  displacement,
+  houseGeometry,
+  validateHouseGeometry,
+  houseDoors,
+  type HouseDoorStates,
+  houseMovementSpeed,
+} from "../../../packages/shared/house-simulation";
 import { kidSheetFrame } from "./kid-sheet";
 import layout from "./house-data/layout.json";
 import {
@@ -35,7 +37,6 @@ import {
 
 const houseCharacterScale = 100 / 113;
 const houseFairyScale = 100 / 95;
-const houseMovementSpeed = (165 * 100) / 84;
 
 /** A temporary solo exploration scene; fairy tag remains in the two-room mode. */
 export class HousePreviewScene extends Phaser.Scene {
@@ -316,8 +317,6 @@ export class HousePreviewScene extends Phaser.Scene {
       ? 0
       : Number(this.keys.down.isDown || this.wasd.down.isDown) -
         Number(this.keys.up.isDown || this.wasd.up.isDown);
-    const distance =
-      (houseMovementSpeed * seconds) / Math.max(1, Math.hypot(x, y));
     const next = moveInHouse(
       houseGeometry,
       this.solids,
@@ -326,7 +325,7 @@ export class HousePreviewScene extends Phaser.Scene {
       this.position,
       isResting(this.tagState, "human", this.elapsed)
         ? { x: 0, y: 0 }
-        : { x: x * distance, y: y * distance },
+        : displacement(x, y, seconds),
       this.radius,
       this.elapsed,
       true,

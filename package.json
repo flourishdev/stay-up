@@ -7,18 +7,21 @@
   },
   "packageManager": "npm@11.21.3",
   "scripts": {
-    "format:check": "prettier --check --end-of-line auto apps tests playwright.config.ts eslint.config.mjs vitest.config.mts package.json README.md",
+    "format:check": "prettier --check --end-of-line auto apps packages/shared scripts/room-load.mjs tests playwright.config.ts eslint.config.mjs vitest.config.mts package.json README.md",
     "lint": "eslint .",
-    "typecheck": "npm run typecheck --workspace @stay-up/game",
+    "typecheck": "npm run typecheck --workspaces",
     "test:unit": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "rooms": "npm run start --workspace @stay-up/server"
   },
   "workspaces": [
-    "apps/game"
+    "apps/game",
+    "apps/server"
   ],
   "devDependencies": {
     "@playwright/test": "1.66.0",
     "eslint": "10.17.0",
+    "msgpackr": "2.1.4",
     "prettier": "3.10.2",
     "typescript-eslint": "8.75.0",
     "vitest": "5.1.2"
