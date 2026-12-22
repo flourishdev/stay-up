@@ -1,0 +1,21 @@
+{
+  "name": "@stay-up/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "vite build --ssr src/index.ts",
+    "start": "npm run build && node start.mjs"
+  },
+  "dependencies": {
+    "@colyseus/core": "0.18.30",
+    "@colyseus/schema": "5.0.53",
+    "@colyseus/ws-transport": "0.18.5"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "@types/node": "26.6.12",
+    "@types/ws": "8.18.2"
+  }
+}

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stay Up! — Local multiplayer playtest</title>
+  <style>
+    body { font-family: system-ui, sans-serif; color: #fff0df; background: #1c192a; margin: 24px auto; max-width: 860px; padding: 0 16px; }
+    canvas { width: 100%; height: auto; border: 1px solid #625771; border-radius: 12px; background: #262238; display: block; }
+    button, input { padding: 0.5em; font: inherit; }
+    input { text-transform: uppercase; width: 7em; }
+    #status { min-height: 1.4em; }
+  </style>
+</head>
+<body>
+  <h1>Stay Up! — Multiplayer playtest</h1>
+  <p>Local two-tab test: create a room in one tab, then enter its code in another tab on this computer.</p>
+  <button id="create">Create room</button>
+  <label for="code">Room code</label>
+  <input id="code" maxlength="6" autocomplete="off">
+  <button id="join">Join room</button>
+  <p id="status" role="status">Connecting…</p>
+  <p id="performance" aria-label="Performance">FPS: — · Updates/s: —</p>
+  <canvas width="800" height="510" tabindex="0" aria-label="Multiplayer house"></canvas>
+  <p>Move with WASD or arrow keys. Press F near a door. This is shared free play: tagging, bots, reconnection and internet hosting are not included.</p>
+  <script>
+    const canvas = document.querySelector("canvas"), ctx = canvas.getContext("2d");
+    const fog = document.createElement("canvas");
+    fog.width = 800; fog.height = 510;
+    const fogContext = fog.getContext("2d");
+    const status = document.querySelector("#status"), code = document.querySelector("#code");
+    const roomFromUrl = new URLSearchParams(location.search).get("room")?.toUpperCase();
+    if (roomFromUrl && /^[A-Z2-9]{6}$/.test(roomFromUrl)) code.value = roomFromUrl;
+    const socket = new WebSocket(`ws://${location.host}/socket`);
+    const images = new Map();
+    let layout, state, self, localFacing = 1, clock = 0, old = performance.now();
+    let frameCount = 0, updateCount = 0, lastMetrics = performance.now();
+    const pressed = new Set();
+    const send = (message) => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message)); };
+    function load(key, url) {
+      const image = new Image();
+      image.src = url;
+      images.set(key, image);
+    }
+    for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++)
+      load(`tile-${row}-${col}`, `/art/house-preview/tile-${row}-${col}.png`);
+    for (const name of ["lavender", "rocket", "sunset", "flower", "teal"])
+      load(name, `/art/${name}-new-sheet.png`);
+    fetch("/layout").then((r) => r.json()).then((data) => {
+      layout = data;
+      for (const object of layout.objects) load(object.id, `/art/house-preview/prop-${object.id}.png`);
+    }).catch(() => { status.textContent = "Could not load house artwork."; });
+    socket.onopen = () => { status.textContent = "Create or join a room."; };
+    socket.onclose = () => { status.textContent = "Disconnected. Reload to start again."; state = undefined; };
+    socket.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      if (message.type === "joined") {
+        self = message.id;
+        code.value = message.code;
+        const shareUrl = new URL(location.href);
+        shareUrl.searchParams.set("room", message.code);
+        history.replaceState(null, "", shareUrl);
+        status.textContent = `Room ${message.code} — share this code with the other tab.`;
+        document.querySelector("#create").disabled = true;
+        document.querySelector("#join").disabled = true;
+        canvas.focus();
+      } else if (message.type === "error") status.textContent = message.message;
+      else if (message.type === "state") { state = message; updateCount++; }
+    };
+    document.querySelector("#create").onclick = () => send({ type: "create" });
+    document.querySelector("#join").onclick = () => send({ type: "join", code: code.value.trim().toUpperCase() });
+    function movement() {
+      const x = Number(pressed.has("d") || pressed.has("ArrowRight")) - Number(pressed.has("a") || pressed.has("ArrowLeft"));
+      const y = Number(pressed.has("s") || pressed.has("ArrowDown")) - Number(pressed.has("w") || pressed.has("ArrowUp"));
+      if (x) localFacing = x;
+      send({ type: "move", x, y });
+    }
+    setInterval(() => { if (pressed.size) movement(); }, 150);
+    window.addEventListener("keydown", (event) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) return;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+      if (event.key.toLowerCase() === "f" && !event.repeat) send({ type: "door" });
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      if (!pressed.has(key)) { pressed.add(key); movement(); }
+    });
+    window.addEventListener("keyup", (event) => { pressed.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key); movement(); });
+    window.addEventListener("blur", () => { pressed.clear(); movement(); });
+    canvas.addEventListener("click", () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+    function drawImage(image, x, y) { if (image?.complete && image.naturalWidth) ctx.drawImage(image, x, y); }
+    function draw(now) {
+      frameCount++;
+      if (now - lastMetrics >= 1000) {
+        const seconds = (now - lastMetrics) / 1000;
+        document.querySelector("#performance").textContent = `FPS: ${Math.round(frameCount / seconds)} · Updates/s: ${Math.round(updateCount / seconds)}`;
+        frameCount = 0; updateCount = 0; lastMetrics = now;
+      }
+      clock += Math.min(0.1, (now - old) / 1000); old = now;
+      ctx.clearRect(0, 0, 800, 510);
+      if (layout && state) {
+        const { x, y } = state.viewport;
+        ctx.save(); ctx.translate(-x, -y);
+        for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++)
+          drawImage(images.get(`tile-${row}-${col}`), col * 1950, row * 2356);
+        const objects = layout.objects.map((object) => {
+          const parent = object.parentId && layout.objects.find((item) => item.id === object.parentId);
+          const anchor = parent || object;
+          return { depth: anchor.footprint ? anchor.footprint.y + anchor.footprint.height : anchor.y + anchor.height, object };
+        });
+        const items = [...objects, ...state.players.map((player) => ({ depth: player.position.y, player }))].sort((a, b) => a.depth - b.depth);
+        for (const item of items) {
+          if (item.object) drawImage(images.get(item.object.id), item.object.x, item.object.y);
+          else {
+            const player = item.player, image = images.get(player.appearance);
+            if (!image?.complete || !image.naturalWidth) continue;
+            const frame = player.moving ? 8 + Math.floor(clock * 12) % 8 : Math.floor(clock * 6) % 8;
+            ctx.save(); ctx.translate(player.position.x, player.position.y);
+            if ((player.facing ?? (player.id === self ? localFacing : 1)) < 0) ctx.scale(-1, 1);
+            ctx.drawImage(image, (frame % 8) * 128, Math.floor(frame / 8) * 128, 128, 128, -50 * 128 / 113, -120 * 100 / 113, 12800 / 113, 12800 / 113);
+            ctx.restore();
+          }
+        }
+        for (const door of state.doors) {
+          ctx.strokeStyle = "#593948"; ctx.lineWidth = 10; ctx.beginPath();
+          ctx.moveTo(door.start.x, door.start.y);
+          ctx.lineTo(door.start.x + (door.end.x - door.start.x) * (1 - door.fraction), door.start.y + (door.end.y - door.start.y) * (1 - door.fraction)); ctx.stroke();
+        }
+        ctx.restore();
+        fogContext.clearRect(0, 0, 800, 510);
+        fogContext.fillStyle = "rgba(32,21,45,.64)"; fogContext.fillRect(0, 0, 800, 510);
+        if (state.polygon.length) {
+          fogContext.save(); fogContext.globalCompositeOperation = "destination-out"; fogContext.beginPath();
+          fogContext.moveTo(state.polygon[0].x - x, state.polygon[0].y - y);
+          for (const point of state.polygon.slice(1)) fogContext.lineTo(point.x - x, point.y - y);
+          fogContext.closePath(); fogContext.fill(); fogContext.restore();
+        }
+        ctx.drawImage(fog, 0, 0);
+      }
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>

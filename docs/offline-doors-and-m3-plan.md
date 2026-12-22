@@ -5,7 +5,7 @@ Status: planning handoff, not approval to implement. The two-room door prototype
 ## Implementation order
 
 1. [Korben’s house tasks](../openspec/changes/add-korben-house/tasks.md) and [design](../openspec/changes/add-korben-house/design.md): register the supplied tag v3 floor, blocker and standing-position layout. Confirm scale, door selection and spawns, and verify actual in-game clearance. Deliver the shared map and offline play before network integration.
-2. [M3 tasks](../openspec/changes/add-private-multiplayer-rooms/tasks.md) and [design](../openspec/changes/add-private-multiplayer-rooms/design.md): compare transports on that fixture, then obtain the owner decision. The 60-second reservation, connection-age succession and 30/20 Hz rates are trial defaults, not final commitments.
+2. [M3 tasks](../openspec/changes/add-private-multiplayer-rooms/tasks.md) and [design](../openspec/changes/add-private-multiplayer-rooms/design.md): see the [approved local transport and performance targets](m3-transport-decision.md). The evaluation below is historical.
 3. M4 adds authoritative network tag and magical effects; M5 adds deduction. Fairy travel and fullscreen remain independent backlog proposals.
 
 Each numbered work package is a review boundary. Use feature → test → main with owner-authorized merges. Run the repository format, lint, typecheck, unit, game build and browser scripts, plus new server checks where applicable. Record evidence and unresolved risks in each PR. Do not assume temporary spike files are available.
@@ -39,6 +39,8 @@ The milestone in PRODUCT.md is private rooms for 4–8 participants, synchronize
 - When the host leaves, host control transfers to another player.
 - A room can start with fewer human players and bots filling places; the host chooses the bots.
 - A disconnected player's character stands still while they can reconnect; a bot does not take over that character.
+- If all humans disconnect unintentionally, pause bots, reject new admissions and preserve the room for returning players for 60 seconds after the last disconnect. If no one returns within that window, clean up the room.
+- If the last human deliberately leaves, close the room immediately and remove its bots.
 - M3 can begin with a shared free-play lobby, leaving networked tag for M4, if this supports a higher-quality result.
 - From the start, the server sends information about another player only when that player is visible to the recipient.
 
@@ -46,9 +48,11 @@ The room code is the user-facing entry method, not proof of a player's identity 
 
 ### Preliminary technology comparison
 
+On 2026-12-22, an initial package metadata check found `ws` 8.23.4 and `@colyseus/core` 0.18.30 both report MIT licensing; their declared minimum Node versions are 10 and 22 respectively. The project uses Node 26.15.0. These are only preliminary compatibility and package-license observations, not transitive dependency reviews, benchmark results or an architecture decision.
+
 - **Colyseus:** The framework documents [rooms and per-client views](https://docs.colyseus.io/room), [state filtering](https://docs.colyseus.io/state/view), and [reconnection support](https://docs.colyseus.io/room/reconnection). This may reduce room-lifecycle work, but per-recipient filtering of all state, messages and reconnect snapshots must be proven for our exact use case; it is not automatically secure.
 - **Node.js with `ws`:** The [ws project](https://github.com/websockets/ws) provides a WebSocket transport and server API. A custom service would give us direct control over each recipient's payload, but we would build and maintain room lifecycle, reconnection, validation and synchronization ourselves.
-- **Recommendation for evaluation, not an approved dependency:** Start with a small local Colyseus feasibility spike against pinned compatible versions. Demonstrate a private room, safe reconnect and recipient-specific state and event filtering with negative multi-client payload tests. Compare complexity and licensing/dependency health before a final owner decision. No paid hosting or production service is implied.
+- **Original recommendation, superseded by the local transport decision:** Start with a small local Colyseus feasibility spike against pinned compatible versions. Demonstrate a private room, safe reconnect and recipient-specific state and event filtering with negative multi-client payload tests. Compare complexity and licensing/dependency health before a final owner decision. No paid hosting or production service is implied.
 
 ### Local feasibility evidence (2026-12-21)
 

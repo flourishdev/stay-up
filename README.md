@@ -11,6 +11,25 @@ PowerShell if it blocks the npm script wrapper).
 Install the workspace dependencies from the root with `npm ci`
 (`npm.cmd ci` in Windows PowerShell if needed).
 
+## Local multiplayer (M3)
+
+After installing dependencies, run `npm run rooms` and, in another terminal,
+`npm run dev --workspace @stay-up/game -- --host 127.0.0.1 --port 5173 --strictPort`.
+Open [Private rooms](http://127.0.0.1:5173/?mode=rooms), create a room,
+then open the invitation in another tab on the same computer and choose Join.
+Use WASD/arrows and F. The host can adjust bots within eight total seats.
+This is shared free play, not networked fairy tag. A dropped tab can reconnect
+for 60 seconds without reloading. Leave room releases the seat immediately.
+
+The service uses loopback port 2567. No secrets or configuration are needed.
+Stop it to remove all in-memory rooms; offline modes continue independently.
+Do not expose this setup to a LAN or the internet. See the
+[room boundaries](docs/m3-room-boundaries.md) and [transport decision](docs/m3-transport-decision.md).
+The browser suite starts the room service automatically. Stop dev and preview servers
+before running it so Vite can use its test ports. With rooms and the game
+running on ports 2567 and 5173, run `node scripts/room-load.mjs` to sample
+eight Chromium contexts on one machine.
+
 ## Run the bedroom playground
 
 - Start development: `npm run dev --workspace @stay-up/game`.

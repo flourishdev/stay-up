@@ -1,0 +1,7 @@
+{
+  "extends": "../game/tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src"]
+}
