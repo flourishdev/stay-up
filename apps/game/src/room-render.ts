@@ -1,5 +1,7 @@
 import layout from "./house-data/layout.json";
 import type { View, Point } from "../../../packages/shared/room";
+import { fairySheetFrame } from "./fairy-sheet";
+import { kidSheetFrame } from "./kid-sheet";
 export function renderer(canvas: HTMLCanvasElement, metrics: HTMLElement) {
   const ctx = canvas.getContext("2d")!;
   const fog = document.createElement("canvas");
@@ -78,8 +80,18 @@ export function renderer(canvas: HTMLCanvasElement, metrics: HTMLElement) {
   for (let row = 0; row < 2; row++)
     for (let col = 0; col < 2; col++)
       load(`tile-${row}-${col}`, `/art/house-preview/tile-${row}-${col}.png`);
-  for (const name of ["lavender", "rocket", "sunset", "flower", "teal"])
+  for (const name of [
+    "lavender",
+    "rocket",
+    "sunset",
+    "flower",
+    "teal",
+    "sky",
+    "dino",
+    "berry",
+  ])
     load(name, `/art/${name}-new-sheet.png`);
+  load("fairy", "/art/fairy-new-sheet.png");
   function drawImage(
     image: HTMLImageElement | undefined,
     x: number,
@@ -134,21 +146,56 @@ export function renderer(canvas: HTMLCanvasElement, metrics: HTMLElement) {
     if (current) {
       const state = sample(current, now);
       const { x, y } = state.viewport;
+      const renderTick =
+        state.tick + Math.min(1.5, Math.max(0, now - arrival) * 0.03);
+      function spriteFrame(player: View["players"][number]) {
+        const resting =
+          state.mode === "tag" && (player.restUntil ?? 0) > state.tick;
+        const casting =
+          state.mode === "tag" && (player.castingUntil ?? 0) > state.tick;
+        const fairy =
+          state.mode === "tag" && ((!resting && player.fairy) || casting);
+        const frame = fairy
+          ? fairySheetFrame(
+              casting ? "cast" : player.moving ? "fly" : "idle",
+              casting
+                ? Math.max(0, (renderTick - (player.castingUntil! - 30)) / 30)
+                : clock,
+            )
+          : kidSheetFrame(
+              resting ? "sleep" : player.moving ? "run" : "idle",
+              resting
+                ? Math.max(0, (renderTick - (player.restUntil! - 60)) / 30)
+                : clock,
+            );
+        return { fairy, frame };
+      }
       // A still viewer need not repaint the whole house between sprite frames.
       const fogKey = [x, y, ...state.polygon.flatMap((p) => [p.x, p.y])].join(
         ":",
       );
       const scene = [
         fogKey,
+        state.mode,
         ...state.players.flatMap((p) => [
           p.id,
+          p.appearance,
           p.position.x,
           p.position.y,
           p.facing,
           p.moving,
-          Math.floor(clock * (p.moving ? 12 : 6)),
+          p.fairy,
+          p.restUntil,
+          p.castingUntil,
+          spriteFrame(p).frame,
         ]),
         ...state.doors.flatMap((d) => [d.id, d.fraction]),
+        ...(state.effects ?? []).flatMap((effect) => [
+          effect.actor,
+          effect.target,
+          effect.started,
+          Math.floor(clock * 30),
+        ]),
       ].join(":");
       if (scene === lastScene) {
         requestAnimationFrame(draw);
@@ -172,12 +219,12 @@ export function renderer(canvas: HTMLCanvasElement, metrics: HTMLElement) {
         if ("object" in item)
           drawImage(images.get(item.object.id), item.object.x, item.object.y);
         else {
-          const player = item.player,
-            image = images.get(player.appearance);
+          const player = item.player;
+          // Presentation is driven only by the latest authorized view, never by
+          // interpolation history or a client-side guess about another role.
+          const { fairy, frame } = spriteFrame(player);
+          const image = images.get(fairy ? "fairy" : player.appearance);
           if (!image?.complete || !image.naturalWidth) continue;
-          const frame = player.moving
-            ? 8 + (Math.floor(clock * 12) % 8)
-            : Math.floor(clock * 6) % 8;
           ctx.save();
           ctx.translate(player.position.x, player.position.y);
           if (player.facing < 0) ctx.scale(-1, 1);
@@ -187,10 +234,10 @@ export function renderer(canvas: HTMLCanvasElement, metrics: HTMLElement) {
             Math.floor(frame / 8) * 128,
             128,
             128,
-            (-50 * 128) / 113,
-            (-120 * 100) / 113,
-            12800 / 113,
-            12800 / 113,
+            fairy ? (-64 * 100) / 95 : (-50 * 128) / 113,
+            fairy ? (-108 * 100) / 95 : (-120 * 100) / 113,
+            fairy ? 12800 / 95 : 12800 / 113,
+            fairy ? 12800 / 95 : 12800 / 113,
           );
           ctx.restore();
         }
@@ -205,6 +252,33 @@ export function renderer(canvas: HTMLCanvasElement, metrics: HTMLElement) {
           door.start.y + (door.end.y - door.start.y) * (1 - door.fraction),
         );
         ctx.stroke();
+      }
+      // Effects are replacement-view data, not a replayable local event queue.
+      for (const effect of state.effects ?? []) {
+        if (
+          state.tick - effect.started >= 17 ||
+          !state.players.some((p) => p.id === effect.actor) ||
+          !state.players.some((p) => p.id === effect.target)
+        )
+          continue;
+        const progress = Math.min(
+          1,
+          Math.max(0, (state.tick - effect.started) / 17),
+        );
+        ctx.fillStyle = "rgba(255,224,145,.85)";
+        for (let i = 0; i < 9; i++) {
+          const travel = Math.min(1, Math.max(0, progress * 1.35 - i * 0.07));
+          const x = effect.from.x + (effect.to.x - effect.from.x) * travel;
+          const y =
+            effect.from.y +
+            (effect.to.y - effect.from.y) * travel -
+            32 +
+            (i % 3) * 11 +
+            progress * 20;
+          ctx.beginPath();
+          ctx.arc(x + ((i % 3) - 1) * 5, y, 2 + (i % 2), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
       if (fogKey !== lastFog) {

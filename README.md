@@ -11,68 +11,42 @@ PowerShell if it blocks the npm script wrapper).
 Install the workspace dependencies from the root with `npm ci`
 (`npm.cmd ci` in Windows PowerShell if needed).
 
-## Local multiplayer (M3)
+## Local multiplayer
 
 After installing dependencies, run `npm run rooms` and, in another terminal,
 `npm run dev --workspace @stay-up/game -- --host 127.0.0.1 --port 5173 --strictPort`.
-Open [Private rooms](http://127.0.0.1:5173/?mode=rooms), create a room,
-then open the invitation in another tab on the same computer and choose Join.
-Use WASD/arrows and F. The host can adjust bots within eight total seats.
-This is shared free play, not networked fairy tag. A dropped tab can reconnect
-for 60 seconds without reloading. Leave room releases the seat immediately.
+Open [Stay Up!](http://127.0.0.1:5173/), create a room,
+then open the invitation in another tab on the same computer; it joins automatically.
+A complete room code entered into the join form also joins automatically.
+Each person can choose a character not held by another human. Choosing a bot's
+character swaps the bot to the player's previous character. Disconnected
+players keep their character during their reconnect window.
+Rooms hold at most eight participants; when a human joins a full room with bots,
+one bot leaves to make room. Reserved human seats are not displaced.
+Use WASD/arrows and F. The host can adjust bots within eight total seats and
+start Fairy Tag or return to free play. Press Space to tag while you are the
+fairy. A tagged child rests for two seconds before becoming the fairy.
+A dropped tab can reconnect for 60 seconds without reloading. A disconnected
+fairy keeps the role during that window; if the seat leaves or expires, the
+server assigns another participant. Leave room releases the seat immediately.
 
 The service uses loopback port 2567. No secrets or configuration are needed.
-Stop it to remove all in-memory rooms; offline modes continue independently.
-Do not expose this setup to a LAN or the internet. See the
+Stop it to remove all in-memory rooms.
+For an owner-approved trusted private-LAN playtest, first build the game with
+`npm run build --workspace @stay-up/game`. In one PowerShell terminal set
+`$env:STAYUP_LAN_IP = "<host-private-ip>"` and run `npm run rooms`. In another,
+run `npm run preview --workspace @stay-up/game -- --host <host-private-ip> --port 5173 --strictPort`.
+Open `http://<host-private-ip>:5173/` on the host, create a room and
+share its invitation with devices on the same network. Stop both processes to
+end the playtest. Windows firewall or Wi-Fi client isolation may prevent peers
+from connecting. LAN traffic is unencrypted under the owner's playtest exception.
+Do not expose this setup to the internet. See the
 [room boundaries](docs/m3-room-boundaries.md) and [transport decision](docs/m3-transport-decision.md).
-The browser suite starts the room service automatically. Stop dev and preview servers
-before running it so Vite can use its test ports. With rooms and the game
+The browser suite starts the room service automatically. Stop LAN rooms, dev and
+preview servers before running it so its LAN and Vite test ports are available.
+LAN browser integration requires an assigned private IPv4 interface. With rooms and the game
 running on ports 2567 and 5173, run `node scripts/room-load.mjs` to sample
 eight Chromium contexts on one machine.
-
-## Run the bedroom playground
-
-- Start development: `npm run dev --workspace @stay-up/game`.
-- Build for production: `npm run build --workspace @stay-up/game`.
-- Serve the build locally: `npm run preview --workspace @stay-up/game`.
-
-Open the URL printed in the terminal. Use **WASD** or **arrow keys** to move,
-and press **Space** to preview wand and dust. The room is single-player;
-the preview does not tag or put anyone to sleep.
-
-The moonlit room backdrop and solid furniture artwork are AI-generated.
-The rug and effects are drawn in Phaser. The default character uses an
-AI-generated Option B concept sprite and four-frame walk cycle; it is not
-the final directional animation set. Append `?sprite=original` to view the
-original Phaser-drawn character.
-
-To try the local fairy-tag prototype, choose **Play fairy tag** below the
-bedroom or append `?mode=tag`. Select a character and one to three computer
-players, then use **Start / restart** to apply the selections. Move with WASD or arrow keys;
-when you are the fairy, press Space near another participant to tag them. Press
-F near the doorway to open or close it; bots can open it for a route or close
-it when a visible fairy is on the other side.
-After using the setup controls, click the game canvas or move focus away from
-the controls to return keyboard input to the game.
-After a tag, the tagged player rests for two seconds before becoming the
-fairy; movement and tagging are paused during that rest. Tag is free play
-with no timer or winner. This prototype is under active
-development; the fairy artwork and bot navigation are not final.
-
-The wardrobe blocks sight in fairy tag; the bed and chest do not. Areas behind
-the wardrobe are dimmed, obstructed characters are hidden, and both players and
-bots need a clear line of sight to tag. A fairy bot pursues the nearest visible
-child and patrols when it sees no target. Hidden characters and their labels
-are not drawn; hidden role and rest details are omitted from the player list.
-This is a local prototype; it does not provide multiplayer information security.
-
-Fairy tag uses a temporary two-room layout with a doorway that starts open.
-Opening and closing take one second and cannot be reversed mid-transition.
-The temporary door marker swings to show the transition.
-The doorway allows movement, sight and wand actions until fully closed, and
-becomes unobstructed as soon as it starts opening. The camera follows the human
-player. This is not the final house, and multiplayer is not yet implemented.
-The separate bedroom playground remains single-room.
 
 ## Local checks
 
@@ -91,7 +65,7 @@ During iteration, run a relevant test file or browser project, for example:
 
 ```sh
 npx vitest run tests/tag-world.test.ts
-npx playwright test tests/browser/two-room.spec.ts --project=development
+npx playwright test tests/browser/multiplayer-tag.spec.ts --project=development
 ```
 
 These targeted checks do not replace the complete applicable checks before
@@ -130,8 +104,6 @@ review requirements.
 
 Report vulnerabilities privately using the [security policy](./SECURITY.md).
 
-# Korben house exploration preview
-
-After starting the game, open `?mode=house` or use **Explore the house** from the playground. Move with WASD or arrow keys, press F near a doorway, and press Space to tag a visible child when you are the fairy. This early house tag preview supports one to four computer players, line-of-sight fog and layered furniture; child bots run away when they see the fairy. The established two-room game remains available separately.
+## House artwork
 
 To regenerate house preview artwork on Windows, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-house-preview.ps1` from the repository root. The script reads the supplied v3 source package and writes background tiles and sized prop images without running the source package's scripts.

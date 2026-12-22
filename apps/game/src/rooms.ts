@@ -1,6 +1,8 @@
 import { Client, type Room } from "@colyseus/sdk";
 import { version, type View } from "../../../packages/shared/room";
 import { renderer } from "./room-render";
+import { characters } from "./characters";
+import { roomEndpoint } from "./room-endpoint";
 
 const main = document.querySelector("main")!;
 main.innerHTML = `<header><h1>Stay Up<span>!</span> · Private rooms</h1><span id="meter"></span></header>
@@ -11,31 +13,56 @@ main.innerHTML = `<header><h1>Stay Up<span>!</span> · Private rooms</h1><span i
 <section hidden><a id="invite" target="_blank" rel="noopener"></a>
 <button id="leave">Leave room</button>
 <label hidden id="host">Bots <select></select></label>
+<label>Character <select id="character" disabled></select></label>
+<button type="button" id="mode" hidden>Start fairy tag</button>
+<p id="tag-status" aria-live="polite"></p>
 <div id="game"><canvas style="width:100%;display:block" width="800" height="510" tabindex="0" aria-label="Shared house"></canvas></div>
-<p>Move with WASD or arrows · F opens or closes a nearby door</p></section>
-<a href="?">Offline playground</a>`;
+<p>Move with WASD or arrows · F opens or closes a nearby door · Space tags when you are the fairy. After choosing a character, Tab to the shared house to move.</p></section>`;
 const form = main.querySelector("form")!,
   code = form.querySelector("input")!,
   status = main.querySelector("p")!,
   section = main.querySelector("section")!,
   canvas = main.querySelector("canvas")!,
-  bots = main.querySelector("select")!,
+  bots = main.querySelector<HTMLSelectElement>("#host select")!,
+  character = main.querySelector<HTMLSelectElement>("#character")!,
   host = main.querySelector<HTMLElement>("#host")!,
+  modeButton = main.querySelector<HTMLButtonElement>("#mode")!,
+  tagStatus = main.querySelector<HTMLElement>("#tag-status")!,
   invite = main.querySelector<HTMLAnchorElement>("#invite")!;
 for (let i = 0; i < 8; i++) bots.add(new Option(String(i), String(i)));
+for (const choice of characters)
+  character.add(
+    new Option(
+      choice.id === "teal" ? "Fuzzy (teal glasses)" : choice.label,
+      choice.id,
+    ),
+  );
+for (const [id, label] of [
+  ["sky", "Sky"],
+  ["dino", "Dino"],
+  ["berry", "Berry"],
+])
+  character.add(new Option(label, id));
 const url = new URL(location.href);
 code.value = url.searchParams.get("room")?.toUpperCase() ?? "";
 const render = renderer(canvas, main.querySelector<HTMLElement>("#meter")!);
-const client = new Client("http://127.0.0.1:2567");
+const client = new Client(roomEndpoint(location.href));
 let room: Room | undefined,
   seq = 0,
-  online = false;
+  online = false,
+  mode: View["mode"] = "free",
+  pendingAppearance: number | undefined;
 const keys = new Set<string>();
 function clear() {
   online = false;
   keys.clear();
   render();
   host.hidden = true;
+  modeButton.hidden = true;
+  character.disabled = true;
+  pendingAppearance = undefined;
+  tagStatus.textContent = "";
+  mode = "free";
 }
 function end(message: string) {
   clear();
@@ -43,6 +70,8 @@ function end(message: string) {
   section.hidden = true;
   form.hidden = false;
   status.textContent = message;
+  url.searchParams.delete("room");
+  history.replaceState(null, "", url);
 }
 async function enter(create: boolean) {
   if (form.hidden) return;
@@ -104,13 +133,43 @@ function attach(r: Room) {
       status.textContent = view.host ? "You are the host." : "Connected";
     online = true;
     host.hidden = !view.host;
+    mode = view.mode;
+    modeButton.hidden = !view.host;
+    modeButton.textContent =
+      mode === "tag" ? "Return to free play" : "Start fairy tag";
+    const self = view.players.find((player) => player.id === view.self);
+    if (self) {
+      character.disabled = false;
+      if (pendingAppearance === undefined || view.ack >= pendingAppearance) {
+        if (
+          pendingAppearance !== undefined &&
+          self.appearance === character.value &&
+          status.textContent === "Character unavailable. Please choose another."
+        )
+          status.textContent = view.host ? "You are the host." : "Connected";
+        character.value = self.appearance;
+        pendingAppearance = undefined;
+      }
+    }
+    const nextTagStatus =
+      mode !== "tag"
+        ? "Free play."
+        : self?.fairy
+          ? (self.restUntil ?? 0) > view.tick
+            ? "You are resting. You will become the fairy in a moment."
+            : "You are the fairy. Press Space near a visible child."
+          : "Stay up! Avoid the fairy.";
+    if (tagStatus.textContent !== nextTagStatus)
+      tagStatus.textContent = nextTagStatus;
     if (view.bots !== undefined) bots.value = String(view.bots);
     render(view);
   });
   r.onMessage("denied", () => {
     if (room === r)
       status.textContent =
-        "Action unavailable. Check room capacity or move closer to a door.";
+        pendingAppearance !== undefined
+          ? "Character unavailable. Please choose another."
+          : "Action unavailable right now.";
   });
   r.onDrop(() => {
     if (room === r) {
@@ -130,6 +189,10 @@ form.onsubmit = (e) => {
   e.preventDefault();
   void enter(false);
 };
+code.oninput = () => {
+  code.value = code.value.toUpperCase();
+  if (/^[A-HJ-NP-Z2-9]{6}$/.test(code.value)) void enter(false);
+};
 main.querySelector<HTMLButtonElement>("#create")!.onclick = () =>
   void enter(true);
 main.querySelector<HTMLButtonElement>("#leave")!.onclick = () => {
@@ -143,6 +206,24 @@ bots.onchange = () => {
       type: "bots",
       seq: ++seq,
       count: Number(bots.value),
+    });
+  canvas.focus();
+};
+character.onchange = () => {
+  if (!online) return;
+  pendingAppearance = ++seq;
+  room?.send("intent", {
+    type: "appearance",
+    seq: pendingAppearance,
+    appearance: character.value,
+  });
+};
+modeButton.onclick = () => {
+  if (online)
+    room?.send("intent", {
+      type: "mode",
+      seq: ++seq,
+      mode: mode === "tag" ? "free" : "tag",
     });
   canvas.focus();
 };
@@ -160,6 +241,9 @@ window.onkeydown = (e) => {
   if (
     !online ||
     e.target instanceof HTMLSelectElement ||
+    e.target instanceof HTMLInputElement ||
+    e.target instanceof HTMLTextAreaElement ||
+    e.target instanceof HTMLButtonElement ||
     e.ctrlKey ||
     e.metaKey ||
     e.altKey
@@ -168,6 +252,11 @@ window.onkeydown = (e) => {
   const k = e.key.toLowerCase();
   if (k === "f" && !e.repeat)
     room?.send("intent", { type: "door", seq: ++seq });
+  if (k === " " && mode === "tag") {
+    e.preventDefault();
+    if (!e.repeat) room?.send("intent", { type: "tag", seq: ++seq });
+    return;
+  }
   if (
     ![
       "arrowleft",
@@ -197,3 +286,12 @@ window.onblur = () => {
 setInterval(() => {
   if (keys.size) move();
 }, 150);
+
+if (url.searchParams.has("room")) {
+  if (/^[A-HJ-NP-Z2-9]{6}$/.test(code.value)) void enter(false);
+  else {
+    status.textContent = "Invalid room code. Check it and try again.";
+    url.searchParams.delete("room");
+    history.replaceState(null, "", url);
+  }
+}

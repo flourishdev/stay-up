@@ -7,6 +7,8 @@ const previewCommand =
 
 export default defineConfig({
   testDir: "./tests/browser",
+  // Browser tests share one server and its process-wide admission budget.
+  workers: 1,
   use: { browserName: "chromium" },
   projects: [
     { name: "development", use: { baseURL: devUrl } },

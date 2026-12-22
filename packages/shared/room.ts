@@ -1,8 +1,22 @@
-export const version = "korben-v3:1";
+export const version = "korben-v3:4";
+export const characterAppearances = [
+  "lavender",
+  "rocket",
+  "sunset",
+  "flower",
+  "teal",
+  "sky",
+  "dino",
+  "berry",
+] as const;
+export type CharacterAppearance = (typeof characterAppearances)[number];
 export type Point = { x: number; y: number };
 export type Command = { seq: number } & (
   | { type: "move"; x: number; y: number }
   | { type: "door" }
+  | { type: "mode"; mode: "free" | "tag" }
+  | { type: "tag" }
+  | { type: "appearance"; appearance: CharacterAppearance }
   | { type: "bots"; count: number }
 );
 export interface View {
@@ -10,13 +24,24 @@ export interface View {
   ack: number;
   self: string;
   host: boolean;
+  mode: "free" | "tag";
+  effects?: {
+    actor: string;
+    target: string;
+    from: Point;
+    to: Point;
+    started: number;
+  }[];
   bots?: number;
   players: {
     id: string;
     position: Point;
-    appearance: string;
+    appearance: CharacterAppearance;
     facing: number;
     moving: boolean;
+    fairy?: boolean;
+    restUntil?: number;
+    castingUntil?: number;
   }[];
   doors: { id: string; start: Point; end: Point; fraction: number }[];
   viewport: Point & { width: number; height: number };
@@ -37,7 +62,23 @@ export function validCommand(value: unknown): value is Command {
   const n = Object.keys(value).length;
   switch (value.type) {
     case "door":
+    case "tag":
       return n === 2;
+    case "mode":
+      return (
+        n === 3 &&
+        "mode" in value &&
+        (value.mode === "free" || value.mode === "tag")
+      );
+    case "appearance":
+      return (
+        n === 3 &&
+        "appearance" in value &&
+        typeof value.appearance === "string" &&
+        characterAppearances.some(
+          (appearance) => appearance === value.appearance,
+        )
+      );
     case "bots":
       return (
         n === 3 &&

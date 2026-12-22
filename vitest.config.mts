@@ -2,6 +2,11 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    exclude: [...configDefaults.exclude, "tests/browser/**"],
+    // Retired offline-only browser tests are retained for history, not execution.
+    exclude: [
+      ...configDefaults.exclude,
+      "tests/browser/**",
+      "tests/legacy-browser/**",
+    ],
   },
 });

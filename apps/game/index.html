@@ -12,69 +12,6 @@
         <h1>Stay Up<span>!</span></h1>
         <p id="game-status" role="status">Starting…</p>
       </header>
-      <div id="game" aria-label="Bedroom playground"></div>
-      <p class="controls" id="playground-controls">
-        <kbd>WASD</kbd> or <kbd>Arrow keys</kbd> Move <span>·</span>
-        <kbd>Space</kbd> Preview magic <span>·</span>
-        <a href="?mode=tag">Play fairy tag</a>
-        <span>·</span> <a href="?mode=house">Explore the house</a> ?
-        <a href="?mode=rooms">Private rooms</a>
-      </p>
-      <div id="house-controls" hidden>
-        <p class="controls">
-          <kbd>WASD</kbd> or <kbd>Arrow keys</kbd> Move <span>·</span>
-          <kbd>F</kbd> Open/close nearby door <span>·</span>
-          <kbd>Space</kbd> Tag when fairy
-        </p>
-        <p>House fairy tag preview.</p>
-        <label for="house-character">House character</label>
-        <select id="house-character">
-          <option value="lavender">Lavender</option>
-          <option value="rocket">Rocket</option>
-          <option value="sunset">Sunset</option>
-          <option value="flower">Flower</option>
-          <option value="teal">Fuzzy</option>
-        </select>
-        <label for="house-bot-count">Number of bots</label>
-        <select id="house-bot-count">
-          <option value="1">1</option>
-          <option value="2" selected>2</option>
-          <option value="3">3</option>
-          <option value="4">4</option>
-        </select>
-        <button type="button" id="house-restart">Start / restart</button>
-        <p id="house-tag-status" role="status"></p>
-        <p id="house-door-status" role="status"></p>
-        <a href="?mode=tag">Play fairy tag</a> <span>·</span>
-        <a href="?">Bedroom playground</a>
-      </div>
-      <div id="tag-controls" hidden>
-        <p class="controls">
-          <kbd>WASD</kbd> or <kbd>Arrow keys</kbd> Move <span>·</span>
-          <kbd>Space</kbd> Tag when fairy <span>·</span> <kbd>F</kbd> Open/close
-          nearby door
-        </p>
-        <label for="character">Your character</label>
-        <select id="character">
-          <option value="lavender">Lavender</option>
-          <option value="rocket">Rocket</option>
-          <option value="sunset">Sunset</option>
-          <option value="flower">Flower</option>
-          <option value="teal">Teal glasses</option>
-        </select>
-        <label for="bot-count">Computer players</label>
-        <select id="bot-count">
-          <option value="1">1</option>
-          <option value="2" selected>2</option>
-          <option value="3">3</option>
-        </select>
-        <button type="button" id="restart-tag">Start / restart</button>
-        <p id="tag-status" role="status"></p>
-        <p id="door-status">Door: open</p>
-        <p id="tag-fps">FPS: measuring…</p>
-        <ul id="tag-players" aria-label="Players"></ul>
-        <a href="?">Bedroom playground</a>
-      </div>
     </main>
     <script type="module" src="/src/entry.ts"></script>
   </body>

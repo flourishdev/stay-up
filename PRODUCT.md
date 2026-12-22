@@ -151,10 +151,10 @@ Favor whimsical, gentle, non-threatening audio cues. Specific music, sound desig
 
 Milestones represent **sequencing**, not commitments to dates. Keep detailed issue planning focused on the current and next milestone.
 
-**Current direction:** The owner accepted M2 and elected to pursue reusable
-offline map and visibility work before multiplayer rooms. M3 still denotes
-multiplayer sessions, and M4 still includes server-authoritative networked fog
-of war; early local visibility does not complete either milestone.
+**Current direction:** The owner accepted M2 and M3. Private rooms and
+server-filtered player visibility are available as a local multiplayer
+foundation. M4 extends that foundation with server-authoritative Fairy Tag and
+visibility-filtered actions; the later hidden-role game remains M5.
 
 ## 9. MVP boundaries
 
