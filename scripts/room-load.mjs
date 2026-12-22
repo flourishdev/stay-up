@@ -36,7 +36,6 @@ try {
   await Promise.all(
     guests.map(async (p) => {
       await p.goto(host.url());
-      await p.getByText("Join room").click();
       await p
         .getByText("Connected", { exact: true })
         .waitFor({ timeout: 10000 });

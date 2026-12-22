@@ -62,7 +62,9 @@ describe("private house rooms", () => {
     expect(w.command("b", fill)).toBe(false);
     expect(w.command("a", fill)).toBe(true);
     w.drop("a");
-    expect(w.join("d")).toBe(false);
+    expect(w.join("d")).toBe(true);
+    expect(w.bots).toHaveLength(4);
+    w.remove("d");
     expect(w.command("b", fill)).toBe(false);
     expect(w.command("b", { ...fill, seq: 2, count: 6 })).toBe(false);
     expect(w.resume("a")).toBe(true);

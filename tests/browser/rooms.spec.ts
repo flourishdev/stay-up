@@ -1,7 +1,7 @@
 import { unpack } from "msgpackr";
 import { ErrorCode } from "@colyseus/core";
 import type { Page } from "@playwright/test";
-import type { View } from "../../packages/shared/room";
+import { version, type View } from "../../packages/shared/room";
 
 // Only decode application views. Never retain credential-bearing handshakes.
 function capture(page: Page) {
@@ -50,7 +50,6 @@ test("private invite, host-only bots, interrupted movement, succession and recla
     const link = page.url();
     expect(link).toMatch(/\?mode=rooms&room=[A-Z2-9]{6}$/);
     await guest.goto(link);
-    await guest.getByText("Join room").click();
     await expect(guest.getByRole("status")).toHaveText("Connected");
     await expect(guest.getByLabel("Bots")).toBeHidden();
     await page.getByLabel("Bots").selectOption("6");
@@ -85,7 +84,6 @@ test("private invite, host-only bots, interrupted movement, succession and recla
     await expect(page.getByRole("status")).toHaveText("You are the host.");
     await page.getByText("Leave room").click();
     await guest.goto(link);
-    await guest.getByText("Join room").click();
     await expect(guest.getByRole("status")).toContainText("Could not enter");
     expect(link.startsWith(String(baseURL))).toBe(true);
   } finally {
@@ -130,8 +128,11 @@ test("eight seats: bound admission and measure camera motion during play", async
   const guest = await browser.newPage();
   try {
     await guest.goto(page.url());
-    await guest.getByText("Join room").click();
-    await expect(guest.getByRole("status")).toContainText("Could not enter");
+    await expect(guest.getByRole("status")).toHaveText("Connected");
+    await expect(page.getByLabel("Bots")).toHaveValue("6");
+    await guest.getByText("Leave room").click();
+    await page.getByLabel("Bots").selectOption("7");
+    await expect(page.getByLabel("Bots")).toHaveValue("7");
     await page.bringToFront();
     for (let i = 0; i < 20; i++) {
       const key = i % 2 ? "ArrowLeft" : "ArrowRight";
@@ -161,13 +162,48 @@ test("eight seats: bound admission and measure camera motion during play", async
     await guest.close();
   }
 });
+
+test("a ninth human cannot join a room with eight human seats", async ({
+  page,
+  browser,
+}) => {
+  const guests: Page[] = [];
+  try {
+    await page.goto("/?mode=rooms");
+    await page.getByText("Create room").click();
+    await expect(page.getByRole("status")).toHaveText("You are the host.");
+    const invitation = page.url();
+    for (let i = 0; i < 7; i++) {
+      const guest = await browser.newPage();
+      guests.push(guest);
+      const admission = guest.waitForResponse((response) =>
+        response.url().includes("/matchmake/joinById/"),
+      );
+      await guest.goto(invitation);
+      const response = await admission;
+      expect(response.status(), `Guest ${i + 1} admission HTTP status`).toBe(
+        200,
+      );
+      await expect(
+        guest.getByRole("status"),
+        `Guest ${i + 1} should join an available human seat`,
+      ).toHaveText("Connected");
+    }
+    const extra = await browser.newPage();
+    guests.push(extra);
+    await extra.goto(invitation);
+    await expect(extra.getByRole("status")).toContainText("Could not enter");
+  } finally {
+    await Promise.all(guests.map((guest) => guest.close()));
+  }
+});
 test("matchmaking rejects untrusted origins, stale versions and oversized requests", async ({
   request,
   baseURL,
 }) => {
   const endpoint = "http://127.0.0.1:2567/matchmake/create/house";
   for (const [origin, data, status] of [
-    ["https://invalid.example", { version: "korben-v3:1" }, 403],
+    ["https://invalid.example", { version }, 403],
     [baseURL, { version: "old" }, 400],
     [baseURL, { version: "x".repeat(1100) }, 429],
   ] as const) {
@@ -192,7 +228,6 @@ test("concealed avatar is omitted when moving behind the refrigerator", async ({
     await page.getByText("Create room").click();
     await expect(page.getByRole("status")).toHaveText("You are the host.");
     await other.goto(page.url());
-    await other.getByText("Join room").click();
     await expect(other.getByRole("status")).toHaveText("Connected");
     const id = local.at(-1)!.self;
     expect(remote[0].players.map((p) => p.id)).toContain(id);
@@ -248,7 +283,6 @@ test("reservations expire with and without remaining humans", async ({
     await Promise.all(
       [first, second].map(async (p) => {
         await p.goto(link);
-        await p.getByText("Join room").click();
         await expect(p.getByRole("status")).toHaveText("Connected");
       }),
     );
@@ -265,7 +299,6 @@ test("reservations expire with and without remaining humans", async ({
     await expect(second.getByRole("status")).toHaveText("You are the host.");
     const suspended = second.url();
     await second.close();
-    await visitor.goto(suspended);
     // A live suspended room reserves the request, then denies it at onAuth.
     // An already disposed room would instead fail HTTP matchmaking.
     const admission = visitor.waitForResponse(
@@ -273,7 +306,7 @@ test("reservations expire with and without remaining humans", async ({
         response.request().method() === "POST" &&
         response.url().includes("/matchmake/joinById/"),
     );
-    await visitor.getByText("Join room").click();
+    await visitor.goto(suspended);
     expect((await admission).status()).toBe(200);
     await expect(visitor.getByRole("status")).toContainText("Could not enter");
     // While reserved, seven bots must be rejected. Poll the authoritative response.
@@ -296,7 +329,7 @@ test("reservations expire with and without remaining humans", async ({
         async () => {
           const res = await page.request.post(endpoint, {
             headers: { origin: String(baseURL) },
-            data: { version: "korben-v3:1" },
+            data: { version },
           });
           return (await res.json()).code;
         },
@@ -320,7 +353,6 @@ test("two players race the space door and cannot cross until reopening", async (
     await page.getByText("Create room").click();
     await expect(page.getByRole("status")).toHaveText("You are the host.");
     await guest.goto(page.url());
-    await guest.getByText("Join room").click();
     await expect(guest.getByRole("status")).toHaveText("Connected");
     await Promise.all(
       clients.map(async ({ p, views }) => {

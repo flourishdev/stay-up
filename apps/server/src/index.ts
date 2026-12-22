@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { networkInterfaces } from "node:os";
 import {
   Server,
   Room,
@@ -11,6 +12,7 @@ import { WebSocketTransport } from "@colyseus/ws-transport";
 import { World } from "./world";
 import { Admission, allocateCode, compatible } from "./admission";
 import { FixedClock } from "../../../packages/shared/room";
+import { roomNetworkConfig } from "./network-config";
 
 const codes = new Set<string>();
 class House extends Room {
@@ -54,7 +56,7 @@ class House extends Room {
     return (
       !this.closing &&
       compatible(options) &&
-      this.world.seats.size < 8 &&
+      (this.world.seats.size < 8 || this.world.bots.length > 0) &&
       (!this.world.seats.size || !!this.world.order.length)
     );
   }
@@ -113,14 +115,17 @@ const server = new Server({
 });
 server.define("house", House);
 await server.serverless();
-const origins = [4173, 4174, 5173].flatMap((p) => [
-  `http://127.0.0.1:${p}`,
-  `http://localhost:${p}`,
-]);
+const localIPv4 = Object.values(networkInterfaces())
+  .flatMap((addresses) => addresses ?? [])
+  .filter((address) => address.family === "IPv4" && !address.internal)
+  .map((address) => address.address);
+const network = roomNetworkConfig(process.env, localIPv4);
+const { origins, port } = network;
 const admissions = new Admission(origins),
   upgrades = new Admission(origins);
-const port = Number(process.env.STAYUP_ROOM_PORT ?? 2567);
 const http = createServer((req, res) => {
+  if (!network.hosts.includes(req.headers.host ?? ""))
+    return res.writeHead(403).end();
   if (req.url === "/health" && req.method === "GET") return res.end("ready");
   if (
     !/^\/matchmake\/(create\/house|(?:joinById|reconnect)\/[A-HJ-NP-Z2-9]{6})$/.test(
@@ -169,12 +174,13 @@ const http = createServer((req, res) => {
 http.maxConnections = 64;
 http.on("upgrade", (req, socket, head) => {
   if (
+    !network.hosts.includes(req.headers.host ?? "") ||
     !upgrades.allow(req.headers.origin, head.length, performance.now()) ||
     !/^\/[\w-]+\/[A-HJ-NP-Z2-9]{6}\?/.test(req.url ?? "")
   )
     return socket.destroy();
   inner.emit("upgrade", req, socket, head);
 });
-http.listen(port, "127.0.0.1", () =>
-  console.log("Private rooms ready on loopback port", port),
+http.listen(port, network.bindAddress, () =>
+  console.log("Private rooms ready on", network.bindAddress, "port", port),
 );
