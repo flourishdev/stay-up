@@ -9,7 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "phaser": "3.90.0"
+    "phaser": "3.90.0",
+    "@colyseus/sdk": "0.18.10"
   },
   "devDependencies": {
     "typescript": "6.0.3",

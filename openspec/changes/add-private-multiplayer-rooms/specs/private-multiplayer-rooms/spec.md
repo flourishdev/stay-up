@@ -61,3 +61,13 @@ The service SHALL freeze dropped participants without bot takeover, support time
 
 - **WHEN** a forged, expired or previously consumed credential is presented
 - **THEN** no seat is reclaimed, expired reservations are released once and an abandoned room is removed after its grace period
+
+#### Scenario: All humans disconnect
+
+- **WHEN** the final connected human drops unintentionally
+- **THEN** bots pause, new joins are denied, and only valid returns are allowed for up to 60 seconds after the final drop; without a return the room is disposed
+
+#### Scenario: Last connected human leaves deliberately
+
+- **WHEN** the final connected human explicitly leaves
+- **THEN** the service immediately removes the room, its bots and outstanding reservations
